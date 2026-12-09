@@ -110,10 +110,10 @@
 
 <style>
 	.hub-container {
-		min-height: 85vh;
+		min-height: calc(100vh - var(--byline-height, 28px));
 		width: 100%;
-		background: var(--app-bg);
-		padding: clamp(1.5rem, 4vmin, 3rem) clamp(1rem, 3vmin, 2.5rem);
+		background: var(--bg-page);
+		padding: 48px 24px 64px;
 	}
 
 	.hub-inner {
@@ -124,125 +124,170 @@
 	.breadcrumbs {
 		display: flex;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 8px;
 		font-size: 13px;
-		color: var(--app-muted-text);
-		margin-bottom: 1rem;
+		color: var(--text-muted);
+		margin-bottom: 16px;
 	}
 
 	.breadcrumbs a {
-		color: var(--color-bittersweet);
+		color: var(--accent);
 		text-decoration: none;
-		font-weight: 600;
+		font-weight: 500;
 	}
 
 	.breadcrumbs a:hover {
 		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	.hub-header h1 {
-		font-size: clamp(1.9rem, 4vmin, 2.8rem);
-		font-weight: 900;
-		margin: 0 0 0.6rem;
-		color: var(--app-text);
-		letter-spacing: -0.03em;
+		font-size: clamp(28px, 3.6vw, 36px);
+		font-weight: 500;
+		margin: 0 0 12px;
+		color: var(--text-primary);
+		letter-spacing: -0.025em;
+		line-height: 1.15;
 	}
 
 	.hub-intro {
-		font-size: 1rem;
-		line-height: 1.6;
-		color: var(--app-muted-text);
-		max-width: 720px;
-		margin: 0 0 2rem;
+		font-size: 16px;
+		line-height: 1.55;
+		color: var(--text-secondary);
+		max-width: 65ch;
+		margin: 0 0 32px;
 	}
 
 	.hub-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-		gap: 1rem;
-		margin-bottom: 2.5rem;
+		gap: 12px;
+		margin-bottom: 48px;
 	}
 
 	.hub-card {
-		background: var(--panel-bg);
-		border: 1px solid var(--panel-border);
-		border-radius: 14px;
-		padding: 1rem;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 12px;
+		padding: 16px;
 		display: flex;
 		align-items: flex-start;
-		gap: 0.9rem;
+		gap: 14px;
 		text-decoration: none;
-		color: var(--app-text);
-		transition: border-color 0.2s ease, transform 0.2s ease;
+		color: var(--text-primary);
+		box-shadow: var(--shadow-card);
+		transition:
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out);
 	}
 
 	.hub-card:hover {
-		border-color: var(--color-illusion);
-		transform: translateY(-2px);
+		background: var(--bg-raised);
+		border-color: var(--accent);
 	}
 
 	.card-icon {
-		width: 2.75rem;
-		height: 2.75rem;
+		width: 40px;
+		height: 40px;
 		flex-shrink: 0;
-		border-radius: 0.65rem;
-		background: color-mix(in srgb, var(--panel-bg) 86%, var(--app-text) 6%);
+		border-radius: 8px;
+		background: var(--bg-raised);
+		border: 1px solid var(--hairline);
+		color: var(--text-secondary);
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		transition: color 150ms var(--ease-out);
+	}
+
+	.hub-card:hover .card-icon {
+		color: var(--accent);
 	}
 
 	.card-icon :global(svg) {
-		width: 52%;
-		height: 52%;
+		width: 20px;
+		height: 20px;
+	}
+
+	.card-body {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
 
 	.card-body h2 {
-		font-size: 1.1rem;
-		font-weight: 800;
-		margin: 0 0 0.25rem;
+		font-size: 15px;
+		font-weight: 500;
+		margin: 0;
+		line-height: 1.3;
 	}
 
 	.card-body p {
-		font-size: 0.86rem;
-		color: var(--app-muted-text);
-		margin: 0 0 0.5rem;
-		line-height: 1.4;
+		font-size: 13px;
+		color: var(--text-secondary);
+		margin: 0;
+		line-height: 1.45;
 	}
 
 	.play-cta {
-		font-size: 0.82rem;
-		font-weight: 700;
-		color: var(--color-bittersweet);
+		display: inline-block;
+		margin-top: 4px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--accent);
+	}
+
+	.other-hubs {
+		padding-top: 24px;
+		border-top: 1px solid var(--hairline);
 	}
 
 	.other-hubs h2 {
-		font-size: 1.1rem;
-		font-weight: 800;
-		margin: 0 0 0.8rem;
-		color: var(--app-text);
+		font-size: 16px;
+		font-weight: 500;
+		margin: 0 0 12px;
+		color: var(--text-primary);
 	}
 
 	.hub-pills {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
+		gap: 8px;
 	}
 
 	.hub-pill {
-		padding: 0.5rem 0.9rem;
-		background: var(--panel-bg);
-		border: 1px solid var(--panel-border);
-		border-radius: 999px;
-		color: var(--app-text);
+		display: inline-flex;
+		align-items: center;
+		height: 32px;
+		padding: 0 12px;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 8px;
+		color: var(--text-secondary);
 		text-decoration: none;
-		font-size: 0.85rem;
-		font-weight: 600;
-		transition: border-color 0.2s ease;
+		font-size: 13px;
+		font-weight: 500;
+		transition:
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			color 150ms var(--ease-out);
 	}
 
 	.hub-pill:hover {
-		border-color: var(--color-bittersweet);
-		color: var(--color-bittersweet);
+		background: var(--bg-raised);
+		border-color: var(--accent);
+		color: var(--text-primary);
+	}
+
+	@media (max-width: 700px) {
+		.hub-container {
+			padding: 32px 16px 48px;
+		}
+
+		.hub-grid {
+			grid-template-columns: 1fr;
+			gap: 8px;
+		}
 	}
 </style>

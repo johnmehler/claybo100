@@ -1,5 +1,6 @@
 -- Lightweight user tracking schema for math-games (onlinemath.games)
 -- Run this once in the Supabase SQL Editor (same project as campaign-game).
+-- Access is restricted to server-side service_role only (no anon/authenticated access).
 
 -- 1. Browser / visitor sessions (one row per tab session)
 create table if not exists public.mg_sessions (
@@ -41,68 +42,28 @@ create index if not exists idx_mg_events_game_id on public.mg_events (game_id) w
 -- 3. Atomic counter helper
 create or replace function public.increment_mg_session_counters(
     p_session_id uuid,
+    p_player_id text,
     p_page_views_delta integer default 0,
     p_games_opened_delta integer default 0
 )
 returns void
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 begin
     update public.mg_sessions
     set
-        page_views = page_views + p_page_views_delta,
-        games_opened = games_opened + p_games_opened_delta,
+        page_views = page_views + greatest(0, least(p_page_views_delta, 1)),
+        games_opened = games_opened + greatest(0, least(p_games_opened_delta, 1)),
         last_seen_at = now(),
         ended_at = null
-    where id = p_session_id;
+    where id = p_session_id
+      and player_id = p_player_id;
 end;
 $$;
 
--- 4. RLS policies (matches campaign-game's PUBLIC_SUPABASE_ANON_KEY pattern)
-alter table public.mg_sessions enable row level security;
-alter table public.mg_events enable row level security;
-
-drop policy if exists "Allow anon select mg_sessions" on public.mg_sessions;
-create policy "Allow anon select mg_sessions"
-    on public.mg_sessions for select
-    to anon, authenticated
-    using (true);
-
-drop policy if exists "Allow anon insert mg_sessions" on public.mg_sessions;
-create policy "Allow anon insert mg_sessions"
-    on public.mg_sessions for insert
-    to anon, authenticated
-    with check (true);
-
-drop policy if exists "Allow anon update mg_sessions" on public.mg_sessions;
-create policy "Allow anon update mg_sessions"
-    on public.mg_sessions for update
-    to anon, authenticated
-    using (true)
-    with check (true);
-
-drop policy if exists "Allow anon select mg_events" on public.mg_events;
-create policy "Allow anon select mg_events"
-    on public.mg_events for select
-    to anon, authenticated
-    using (true);
-
-drop policy if exists "Allow anon insert mg_events" on public.mg_events;
-create policy "Allow anon insert mg_events"
-    on public.mg_events for insert
-    to anon, authenticated
-    with check (true);
-
-drop policy if exists "Allow anon update mg_events" on public.mg_events;
-create policy "Allow anon update mg_events"
-    on public.mg_events for update
-    to anon, authenticated
-    using (true)
-    with check (true);
-
--- 5. Summary views for checking stats in Supabase
+-- 4. Summary views for checking stats in Supabase
 create or replace view public.mg_daily_summary
 with (security_invoker = true) as
 select
@@ -132,3 +93,28 @@ from public.mg_events
 where event_type = 'game_open' and game_id is not null
 group by 1
 order by unique_users desc, total_plays desc;
+
+-- 5. Lock down tables, views, sequence, and RPC to service_role only
+alter table public.mg_sessions enable row level security;
+alter table public.mg_events enable row level security;
+
+drop policy if exists "Allow anon select mg_sessions" on public.mg_sessions;
+drop policy if exists "Allow anon insert mg_sessions" on public.mg_sessions;
+drop policy if exists "Allow anon update mg_sessions" on public.mg_sessions;
+drop policy if exists "Allow anon select mg_events" on public.mg_events;
+drop policy if exists "Allow anon insert mg_events" on public.mg_events;
+drop policy if exists "Allow anon update mg_events" on public.mg_events;
+
+revoke all on table public.mg_sessions, public.mg_events, public.mg_daily_summary, public.mg_game_stats
+    from public, anon, authenticated;
+revoke all on sequence public.mg_events_id_seq
+    from public, anon, authenticated;
+revoke all on function public.increment_mg_session_counters(uuid, integer, integer)
+    from public, anon, authenticated;
+revoke all on function public.increment_mg_session_counters(uuid, text, integer, integer)
+    from public, anon, authenticated;
+
+grant select, insert, update on table public.mg_sessions, public.mg_events to service_role;
+grant select on table public.mg_daily_summary, public.mg_game_stats to service_role;
+grant usage, select on sequence public.mg_events_id_seq to service_role;
+grant execute on function public.increment_mg_session_counters(uuid, text, integer, integer) to service_role;

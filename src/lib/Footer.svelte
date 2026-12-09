@@ -27,30 +27,32 @@
 <style>
 	.seo-footer {
 		width: 100%;
-		background: rgba(255, 255, 255, 0.02);
-		border-top: 1px solid rgba(255, 255, 255, 0.06);
-		color: var(--game-text-muted);
-		font-size: 12px;
+		background: var(--bg-deep);
+		border-top: 1px solid var(--hairline);
+		color: var(--text-muted);
+		font-size: 13px;
 	}
 
 	.footer-content {
-		padding: clamp(1.5rem, 4vw, 2.5rem) 1rem;
-		max-width: 900px;
+		padding: 36px 24px;
+		max-width: 960px;
 		margin: 0 auto;
 		text-align: center;
 	}
 
 	.footer-content h2 {
-		font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-		font-weight: 800;
-		color: var(--game-text-primary);
-		margin: 0 0 0.5rem;
+		font-size: 16px;
+		font-weight: 500;
+		color: var(--text-primary);
+		margin: 0 0 8px;
+		letter-spacing: -0.01em;
 	}
 
 	.footer-content p {
-		margin: 0 auto 1rem;
-		max-width: 640px;
-		line-height: 1.6;
+		margin: 0 auto 20px;
+		max-width: 60ch;
+		line-height: 1.55;
+		color: var(--text-secondary);
 	}
 
 	ul {
@@ -60,12 +62,12 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 0.5rem 1rem;
+		gap: 8px 16px;
 	}
 
 	ul.hub-list {
-		margin-bottom: 0.85rem;
-		font-weight: 700;
+		margin-bottom: 16px;
+		font-weight: 500;
 	}
 
 	li {
@@ -73,12 +75,12 @@
 	}
 
 	a {
-		color: var(--game-text-soft);
+		color: var(--text-muted);
 		text-decoration: none;
-		transition: color 0.2s;
+		transition: color 150ms var(--ease-out);
 	}
 
 	a:hover {
-		color: var(--color-bittersweet);
+		color: var(--accent);
 	}
 </style>

@@ -59,28 +59,28 @@
 	></button>
 {/if}
 
-<aside class="sidebar" class:collapsed={isSidebarCollapsed} in:fly={{ x: -100, duration: 600 }}>
+<aside class="sidebar" class:collapsed={isSidebarCollapsed} in:fly={{ x: -24, duration: 240 }}>
 	<div class="sidebar-header">
 		<a href="/" class="logo-wrapper">
-			<h1 class="sidebar-title">ONLINEMATH<span class="highlight">.GAMES</span></h1>
+			<span class="sidebar-title">onlinemath<span class="highlight">.games</span></span>
 		</a>
 	</div>
 
 	<nav class="sidebar-nav">
 		{#if activeGameActions.help || activeGameActions.restart}
-			<div class="nav-section controls-section" in:fade>
-				<p class="controls-label">GAME CONTROLS</p>
+			<div class="nav-section controls-section" in:fade={{ duration: 150 }}>
+				<p class="controls-label">Game controls</p>
 				<div class="nav-list">
 					{#if activeGameActions.help}
 						<button class="nav-button control-btn help" onclick={() => { activeGameActions.help?.(); handleGameSelect(); }}>
-							<div class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Help Icon"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg></div>
-							<span class="nav-label-text">How to Play</span>
+							<div class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Help Icon"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg></div>
+							<span class="nav-label-text">How to play</span>
 						</button>
 					{/if}
 					{#if activeGameActions.restart}
 						<button class="nav-button control-btn restart" onclick={() => { activeGameActions.restart?.(); handleGameSelect(); }}>
-							<div class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Restart Icon"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></div>
-							<span class="nav-label-text">Restart Game</span>
+							<div class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Restart Icon"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></div>
+							<span class="nav-label-text">Restart game</span>
 						</button>
 					{/if}
 				</div>
@@ -92,11 +92,11 @@
 				<div class="sidebar-category">
 					<button class="dropdown-toggle" onclick={() => openCategories[category.name] = !openCategories[category.name]}>
 						<span class="sidebar-category-label">{category.name}</span>
-						<svg class="chevron" class:open={openCategories[category.name]} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" role="img" aria-label="Toggle {category.name} List"><polyline points="6 9 12 15 18 9"></polyline></svg>
+						<svg class="chevron" class:open={openCategories[category.name]} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Toggle {category.name} List"><polyline points="6 9 12 15 18 9"></polyline></svg>
 					</button>
 					
 					{#if openCategories[category.name]}
-						<div class="nav-list category-list" transition:fade={{ duration: 200 }}>
+						<div class="nav-list category-list" transition:fade={{ duration: 150 }}>
 							{#each category.games as game}
 								<a 
 									href="/games/{game.id}"
@@ -106,9 +106,6 @@
 								>
 									<div class="nav-icon">{@html game.icon}</div>
 									<span class="nav-label-text">{game.label}</span>
-									{#if currentPath === `/games/${game.id}`}
-										<div class="active-indicator"></div>
-									{/if}
 								</a>
 							{/each}
 						</div>
@@ -120,25 +117,25 @@
 
 	<div class="sidebar-footer">
 		<a href="/" class="menu-back-btn">
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Exit Icon"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M13.8 12H3"/></svg>
-			<span>EXIT TO MENU</span>
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Exit Icon"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M13.8 12H3"/></svg>
+			<span>All games</span>
 		</a>
 	</div>
 </aside>
 
 <style>
-	/* Sidebar Styles */
 	.sidebar {
-		width: 32vmin;
+		width: 264px;
 		height: 100vh;
-		background: var(--panel-bg);
-		border-right: 1px solid var(--panel-border);
+		background: var(--bg-deep);
+		border-right: 1px solid var(--hairline);
 		display: flex;
 		flex-direction: column;
-		padding: 3vmin 2vmin;
-		backdrop-filter: blur(20px);
+		padding: 16px 12px;
 		z-index: 1000;
-		transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+		transition:
+			transform 240ms var(--ease-out),
+			opacity 200ms var(--ease-out);
 		position: fixed;
 		top: 0;
 		left: 0;
@@ -154,7 +151,7 @@
 	.sidebar-backdrop {
 		position: fixed;
 		inset: 0;
-		background: rgba(9, 9, 11, 0.58);
+		background: rgba(9, 9, 11, 0.56);
 		border: none;
 		padding: 0;
 		margin: 0;
@@ -163,54 +160,64 @@
 
 	.sidebar-toggle-floating {
 		position: fixed;
-		top: 3vmin;
-		left: calc(32vmin - 6vmin - 2vmin);
-		width: 6vmin;
-		height: 6vmin;
-		background: color-mix(in srgb, var(--panel-bg) 85%, transparent);
-		border: 1px solid var(--panel-border);
-		border-radius: 1.5vmin;
-		color: var(--app-muted-text);
+		top: calc(var(--byline-height) + 12px);
+		left: 212px;
+		width: 36px;
+		height: 36px;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 8px;
+		color: var(--text-secondary);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		cursor: pointer;
 		z-index: 1100;
-		transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-		backdrop-filter: blur(10px);
+		transition:
+			left 240ms var(--ease-out),
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			color 150ms var(--ease-out);
 	}
 
 	.sidebar-toggle-floating:hover {
-		background: color-mix(in srgb, var(--panel-bg) 70%, var(--color-bittersweet) 12%);
-		color: var(--app-text);
-		transform: scale(1.1);
+		background: var(--bg-raised);
+		color: var(--text-primary);
 	}
 
 	.sidebar-toggle-floating.is-collapsed {
-		left: 2vmin;
-		background: var(--color-bittersweet);
-		border-color: var(--color-bittersweet);
-		color: #111;
+		left: 16px;
+		background: var(--bg-card);
+		border-color: var(--hairline-strong);
+		color: var(--text-primary);
+		box-shadow: var(--shadow-float);
+	}
+
+	.sidebar-toggle-floating.is-collapsed:hover {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 
 	.sidebar-toggle-floating svg {
-		width: 3vmin;
-		height: 3vmin;
+		width: 18px;
+		height: 18px;
+		stroke-width: 1.75;
 	}
 
 	.sidebar-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 0.5vmin;
-		margin-bottom: 5vmin;
+		min-height: 40px;
+		padding: 4px 8px;
+		margin-bottom: 16px;
 	}
 
 	.logo-wrapper {
 		text-decoration: none;
-		color: inherit;
+		color: var(--text-primary);
 		cursor: pointer;
-		transition: opacity 0.2s;
+		transition: opacity 150ms var(--ease-out);
 		white-space: nowrap;
 	}
 
@@ -219,42 +226,36 @@
 	}
 
 	.sidebar-title {
-		font-size: 2.0vmin;
-		font-weight: 900;
-		letter-spacing: -0.05vmin;
+		font-size: 16px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
 		margin: 0;
 	}
 
 	.sidebar-nav {
 		flex: 1;
 		overflow-y: auto;
-		padding-right: 1vmin;
+		padding-right: 4px;
 	}
 
 	.nav-section {
-		margin-bottom: 4vmin;
+		margin-bottom: 20px;
 	}
 
 	.sidebar-category {
-		margin-bottom: 1vmin;
+		margin-bottom: 8px;
 	}
 
-	.sidebar-category-label {
-		font-size: 1.8vmin;
-		color: color-mix(in srgb, var(--app-text) 88%, transparent);
-		font-weight: 800;
-		letter-spacing: 0.1vmin;
-		text-transform: uppercase;
+	.sidebar-category-label,
+	.controls-label {
+		font-size: 12px;
+		color: var(--text-muted);
+		font-weight: 500;
 		margin: 0;
 	}
 
 	.controls-label {
-		font-size: 1.8vmin;
-		color: var(--app-muted-text);
-		font-weight: 800;
-		letter-spacing: 0.2vmin;
-		text-transform: uppercase;
-		margin: 0;
+		padding: 4px 8px 8px;
 	}
 
 	.dropdown-toggle {
@@ -262,227 +263,171 @@
 		align-items: center;
 		justify-content: space-between;
 		width: 100%;
-		padding: 1vmin 1.5vmin;
+		height: 32px;
+		padding: 0 8px;
 		background: transparent;
 		border: none;
 		cursor: pointer;
-		margin-bottom: 0.5vmin;
-		border-radius: 1vmin;
-		transition: background 0.2s;
+		margin-bottom: 2px;
+		border-radius: 6px;
+		transition: background-color 150ms var(--ease-out);
 	}
 
 	.dropdown-toggle:hover {
-		background: color-mix(in srgb, var(--panel-bg) 88%, var(--app-text) 5%);
+		background: var(--bg-raised);
 	}
 
 	.chevron {
-		width: 1.5vmin;
-		height: 1.5vmin;
-		color: var(--app-muted-text);
-		transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		width: 14px;
+		height: 14px;
+		color: var(--text-muted);
+		transition:
+			transform 200ms var(--ease-out),
+			color 150ms var(--ease-out);
 	}
 
 	.chevron.open {
 		transform: rotate(180deg);
-		color: var(--color-bittersweet);
+		color: var(--text-secondary);
 	}
 
 	.nav-list {
 		display: flex;
 		flex-direction: column;
-		gap: 0.8vmin;
+		gap: 2px;
 		overflow: hidden;
 	}
 
 	.nav-button {
 		display: flex;
 		align-items: center;
-		gap: 1.5vmin;
-		padding: 1.5vmin;
-		border-radius: 1.2vmin;
+		gap: 10px;
+		height: 36px;
+		padding: 0 10px;
+		border-radius: 8px;
 		border: 1px solid transparent;
 		background: transparent;
-		color: var(--app-muted-text);
+		color: var(--text-secondary);
+		font-family: var(--font-sans);
 		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		transition:
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			color 150ms var(--ease-out);
 		text-align: left;
 		position: relative;
 		text-decoration: none;
 	}
 
 	.nav-button:hover {
-		background: color-mix(in srgb, var(--panel-bg) 86%, var(--app-text) 6%);
-		color: var(--app-text);
-		transform: translateX(0.5vmin);
+		background: var(--bg-raised);
+		color: var(--text-primary);
 	}
 
 	.nav-button.active {
-		background: color-mix(in srgb, var(--panel-bg) 80%, var(--color-bittersweet) 12%);
-		color: var(--app-text);
-		border-color: var(--panel-border);
+		background: var(--bg-raised);
+		color: var(--text-primary);
+		border-color: var(--hairline-strong);
 	}
 
-	.control-btn.help { color: var(--app-text); }
-	.control-btn.restart { color: var(--color-indigo); }
-	.control-btn:hover { background: rgba(255, 255, 255, 0.05); }
-	.control-btn:hover { background: color-mix(in srgb, var(--panel-bg) 82%, var(--app-text) 8%); }
+	.control-btn.help {
+		color: var(--text-primary);
+	}
+
+	.control-btn.restart {
+		color: var(--accent);
+	}
 
 	.nav-icon {
-		width: 3.5vmin;
-		height: 3.5vmin;
+		width: 18px;
+		height: 18px;
+		flex-shrink: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		opacity: 0.6;
-		transition: all 0.3s ease;
+		color: var(--text-muted);
+		transition: color 150ms var(--ease-out);
 	}
 
-	.active .nav-icon, .control-btn .nav-icon {
-		opacity: 1;
-		transform: scale(1.1);
+	.nav-button:hover .nav-icon,
+	.control-btn .nav-icon {
+		color: inherit;
 	}
 
-	.active .nav-icon {
-		color: var(--color-bittersweet);
+	.nav-button.active .nav-icon {
+		color: var(--accent);
 	}
 
 	.nav-icon :global(svg) {
-		width: 100%;
-		height: 100%;
+		width: 18px;
+		height: 18px;
 	}
 
 	.nav-label-text {
-		font-size: 1.5vmin;
-		font-weight: 600;
-		letter-spacing: 0.03vmin;
-	}
-
-	.active-indicator {
-		position: absolute;
-		left: -1vmin;
-		width: 0.6vmin;
-		height: 3vmin;
-		background: var(--color-bittersweet);
-		border-radius: 0 1vmin 1vmin 0;
+		font-size: 14px;
+		font-weight: 500;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.sidebar-footer {
 		margin-top: auto;
-		padding-top: 2vmin;
-		border-top: 1px solid var(--panel-border);
+		padding-top: 12px;
+		border-top: 1px solid var(--hairline);
 		display: flex;
 		flex-direction: column;
-		gap: 1vmin;
+		gap: 8px;
 	}
 
 	.menu-back-btn {
 		width: 100%;
+		height: 36px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 1.5vmin;
-		padding: 1.8vmin;
-		background: color-mix(in srgb, var(--panel-bg) 92%, transparent);
-		border: 1px solid var(--panel-border);
-		border-radius: 1.2vmin;
-		color: var(--app-muted-text);
-		font-weight: 800;
-		font-size: 1.5vmin;
+		gap: 8px;
+		padding: 0 12px;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 8px;
+		color: var(--text-secondary);
+		font-weight: 500;
+		font-size: 14px;
 		cursor: pointer;
-		transition: all 0.3s;
-		letter-spacing: 0.1vmin;
+		transition:
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			color 150ms var(--ease-out);
 		text-decoration: none;
 	}
 
 	.menu-back-btn:hover {
-		background: rgba(255, 110, 97, 0.05);
-		border-color: var(--color-bittersweet);
-		color: var(--app-text);
-		transform: translateY(-1px);
+		background: var(--bg-raised);
+		border-color: var(--accent);
+		color: var(--text-primary);
 	}
 
 	.menu-back-btn svg {
-		width: 2.2vmin;
-		height: 2.2vmin;
+		width: 16px;
+		height: 16px;
 	}
 
 	.highlight {
-		color: var(--color-bittersweet);
+		color: var(--accent);
 	}
 
 	@media (max-width: 1024px) {
 		.sidebar {
-			width: min(82vw, 360px);
-			padding: 1.25rem 1rem;
+			width: min(84vw, 300px);
 		}
 
 		.sidebar-toggle-floating {
-			top: 1rem;
-			left: calc(min(82vw, 360px) - 2.8rem - 1rem);
-			width: 2.8rem;
-			height: 2.8rem;
-			border-radius: 0.8rem;
+			left: calc(min(84vw, 300px) - 48px);
 		}
 
 		.sidebar-toggle-floating.is-collapsed {
-			left: 1rem;
-		}
-
-		.sidebar-toggle-floating svg {
-			width: 1.4rem;
-			height: 1.4rem;
-		}
-
-		.sidebar-header {
-			margin-bottom: 1rem;
-		}
-
-		.sidebar-title {
-			font-size: 1rem;
-		}
-
-		.sidebar-nav {
-			padding-right: 0.5rem;
-		}
-
-		.controls-label,
-		.sidebar-category-label {
-			font-size: 0.78rem;
-			letter-spacing: 0.08em;
-		}
-
-		.dropdown-toggle {
-			padding: 0.7rem 0.75rem;
-		}
-
-		.nav-list {
-			gap: 0.45rem;
-		}
-
-		.nav-button {
-			padding: 0.75rem;
-			gap: 0.65rem;
-		}
-
-		.nav-icon {
-			width: 1.25rem;
-			height: 1.25rem;
-		}
-
-		.nav-label-text {
-			font-size: 0.98rem;
-			font-weight: 700;
-		}
-
-		.menu-back-btn {
-			padding: 0.9rem;
-			font-size: 0.82rem;
-			gap: 0.6rem;
-		}
-
-		.menu-back-btn svg {
-			width: 1rem;
-			height: 1rem;
+			left: 16px;
 		}
 	}
 </style>

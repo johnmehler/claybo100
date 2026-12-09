@@ -328,8 +328,8 @@
 <style>
 	.main-container {
 		width: 100%;
-		min-height: 100vh;
-		background: var(--app-bg);
+		min-height: calc(100vh - var(--byline-height, 28px));
+		background: var(--bg-page);
 		display: flex;
 	}
 
@@ -347,7 +347,7 @@
 
 	.game-mat {
 		flex: 1;
-		min-height: 100vh;
+		min-height: calc(100vh - var(--byline-height, 28px));
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -357,13 +357,12 @@
 	}
 
 	.game-frame-adaptive {
-		width: 98vmin;
-		height: 98vmin;
-		background: var(--game-frame-bg);
-		border: 1px solid var(--game-frame-border);
-		border-radius: 2vmin;
-		backdrop-filter: blur(30px);
-		box-shadow: inset 0 0 0 1px var(--game-frame-inner-border);
+		width: 96vmin;
+		height: 96vmin;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 16px;
+		box-shadow: var(--shadow-card);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -373,7 +372,6 @@
 		-webkit-overflow-scrolling: touch;
 		max-width: 98%;
 		max-height: 98%;
-		transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
 	.error-view {
@@ -382,153 +380,164 @@
 		align-items: center;
 		justify-content: center;
 		height: 100%;
-		color: var(--app-text);
+		padding: 48px 24px;
+		color: var(--text-primary);
+	}
+
+	.error-view h1 {
+		font-weight: 500;
+		margin: 0;
 	}
 
 	.error-view a {
-		color: var(--color-bittersweet);
-		margin-top: 1rem;
+		color: var(--accent);
+		margin-top: 16px;
+		font-weight: 500;
 	}
 
 	.game-info-header {
 		max-width: 720px;
 		width: 100%;
-		margin: 4vmin auto 0;
-		padding: 0 3vmin;
-		box-sizing: border-box;
+		margin: 40px auto 0;
+		padding: 0 24px;
 	}
 
 	.breadcrumbs {
 		display: flex;
 		align-items: center;
-		gap: 0.45rem;
-		font-size: 12px;
-		color: color-mix(in srgb, var(--app-text) 52%, transparent);
-		margin-bottom: 0.5rem;
+		gap: 8px;
+		font-size: 13px;
+		color: var(--text-muted);
+		margin-bottom: 8px;
 	}
 
 	.breadcrumbs a {
-		color: var(--color-bittersweet);
+		color: var(--accent);
 		text-decoration: none;
-		font-weight: 600;
+		font-weight: 500;
 	}
 
 	.breadcrumbs a:hover {
 		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	.game-title {
-		font-size: 1.9rem;
-		font-weight: 800;
-		color: var(--app-text);
+		font-size: clamp(24px, 3vw, 32px);
+		font-weight: 500;
+		color: var(--text-primary);
 		margin: 0;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.02em;
 		line-height: 1.15;
 	}
 
 	.game-about {
 		max-width: 720px;
-		margin: 1rem auto 0;
-		padding: 0 3vmin;
-		color: color-mix(in srgb, var(--app-text) 86%, transparent);
+		width: 100%;
+		margin: 16px auto 0;
+		padding: 0 24px;
+		color: var(--text-secondary);
 		font-size: 15px;
 		line-height: 1.6;
-		font-weight: 500;
+		font-weight: 400;
 	}
 
 	.game-guide {
 		max-width: 720px;
+		width: 100%;
 		margin: 0 auto;
-		padding: 2vmin 3vmin 4vmin;
-		color: color-mix(in srgb, var(--app-text) 74%, transparent);
+		padding: 24px 24px 36px;
+		color: var(--text-secondary);
 		font-size: 14px;
 		line-height: 1.7;
 	}
 
 	.game-guide :global(h2) {
-		font-size: 1.4rem;
-		font-weight: 800;
-		color: color-mix(in srgb, var(--app-text) 90%, transparent);
-		margin-bottom: 1rem;
-		letter-spacing: -0.02em;
+		font-size: 20px;
+		font-weight: 500;
+		color: var(--text-primary);
+		margin: 28px 0 12px;
+		letter-spacing: -0.015em;
 	}
 
 	.game-guide :global(h3) {
-		font-size: 1.05rem;
-		font-weight: 700;
-		color: color-mix(in srgb, var(--app-text) 82%, transparent);
-		margin-top: 1.5rem;
-		margin-bottom: 0.5rem;
+		font-size: 16px;
+		font-weight: 500;
+		color: var(--text-primary);
+		margin: 20px 0 8px;
 	}
 
 	.game-guide :global(p) {
-		margin-bottom: 1rem;
+		margin: 0 0 16px;
 	}
 
 	.related-games {
 		max-width: 720px;
 		width: 100%;
-		margin: 0 auto 3vmin;
-		padding: 0 3vmin;
-		box-sizing: border-box;
+		margin: 0 auto 32px;
+		padding: 0 24px;
 	}
 
 	.related-games h2 {
-		font-size: 1.15rem;
-		font-weight: 800;
-		color: color-mix(in srgb, var(--app-text) 88%, transparent);
-		margin: 0 0 0.85rem;
+		font-size: 18px;
+		font-weight: 500;
+		color: var(--text-primary);
+		margin: 0 0 12px;
 		letter-spacing: -0.01em;
 	}
 
 	.related-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		gap: 0.75rem;
+		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+		gap: 12px;
 	}
 
 	.related-card {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
-		padding: 0.75rem 0.9rem;
-		background: var(--panel-bg);
-		border: 1px solid var(--panel-border);
-		border-radius: 10px;
+		gap: 4px;
+		padding: 14px 16px;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 12px;
 		text-decoration: none;
-		color: var(--app-text);
-		transition: border-color 0.2s ease, transform 0.2s ease;
+		color: var(--text-primary);
+		box-shadow: var(--shadow-card);
+		transition:
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out);
 	}
 
 	.related-card:hover {
-		border-color: var(--color-illusion);
-		transform: translateY(-1px);
+		background: var(--bg-raised);
+		border-color: var(--accent);
 	}
 
 	.related-name {
 		font-size: 14px;
-		font-weight: 700;
+		font-weight: 500;
+		color: var(--text-primary);
 	}
 
 	.related-desc {
-		font-size: 12px;
-		color: var(--app-muted-text);
-		line-height: 1.35;
+		font-size: 13px;
+		color: var(--text-secondary);
+		line-height: 1.4;
 	}
 
 	.updated-line {
 		max-width: 720px;
-		margin: 0 auto 3vmin;
-		padding: 0 3vmin;
+		width: 100%;
+		margin: 0 auto 36px;
+		padding: 0 24px;
+		font-family: var(--font-mono);
 		font-size: 12px;
-		color: color-mix(in srgb, var(--app-text) 38%, transparent);
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
+		color: var(--text-muted);
 	}
 
 	@media (max-width: 1024px) {
 		.main-container {
-			--mobile-top-clearance: 4.5rem;
+			--mobile-top-clearance: 60px;
 		}
 
 		.main-container,
@@ -542,7 +551,6 @@
 			height: calc(100dvh - var(--mobile-top-clearance));
 			margin-top: var(--mobile-top-clearance);
 			padding-top: 0;
-			box-sizing: border-box;
 			align-items: stretch;
 			justify-content: stretch;
 			overflow: hidden;
@@ -568,15 +576,14 @@
 
 	@media (min-width: 1025px) {
 		.game-mat {
-			padding-top: 5.5vmin;
-			box-sizing: border-box;
-			min-height: 100vh;
-			height: 100vh;
+			padding-top: 32px;
+			min-height: calc(100vh - var(--byline-height, 28px));
+			height: calc(100vh - var(--byline-height, 28px));
 		}
 
 		.game-frame-adaptive {
-			width: min(92vmin, 900px);
-			height: min(92vmin, 900px);
+			width: min(88vmin, 900px);
+			height: min(88vmin, 900px);
 		}
 	}
 </style>

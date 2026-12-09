@@ -39,6 +39,7 @@ class MathGamesMetrics {
 			this.pauseActiveVisit();
 			this.sendBeacon('session-end', {
 				sessionId: this.getOrCreateSessionId(),
+				playerId: this.getOrCreatePlayerId(),
 				visitId: this.activeVisit?.visitId ?? undefined,
 				durationSeconds: this.activeVisit
 					? Math.round(this.activeVisit.accumulatedMs / 1000)
@@ -116,6 +117,8 @@ class MathGamesMetrics {
 		const durationSeconds = Math.round(this.activeVisit.accumulatedMs / 1000);
 		this.post('visit-end', {
 			visitId: this.activeVisit.visitId,
+			sessionId: this.getOrCreateSessionId(),
+			playerId: this.getOrCreatePlayerId(),
 			durationSeconds
 		});
 	}

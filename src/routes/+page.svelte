@@ -65,13 +65,25 @@
 	{@html `<script type="application/ld+json">${homeSchema}<\/script>`}
 </svelte:head>
 
-<main id="main-view" class="main-container centered">
-	<div id="menu-screen" class="menu-screen" in:fade={{ duration: 400 }}>
-		<header id="app-header" class="header" in:fade={{ duration: 800 }}>
-			<h1 id="app-title">
-				ONLINEMATH<span class="highlight">.GAMES</span>
+<main id="main-view" class="main-container">
+	<div id="menu-screen" class="menu-screen" in:fade={{ duration: 220 }}>
+		<header id="app-header" class="header">
+			<h1 id="app-title" class="brand-row">
+				<svg
+					class="brand-mark"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					aria-hidden="true"
+				>
+					<rect x="3" y="3" width="8" height="8" rx="1.5" />
+					<rect x="13" y="3" width="8" height="8" rx="1.5" />
+					<rect x="3" y="13" width="8" height="8" rx="1.5" />
+					<circle cx="17" cy="17" r="4" />
+				</svg>
+				<span>onlinemath<span class="highlight">.games</span></span>
 			</h1>
-			<p id="app-subtitle" class="app-subtitle">EXPLORE THE COLLECTION</p>
 			<nav class="hub-nav" aria-label="Game Categories">
 				{#each allHubs as hub}
 					<a href="/{hub.slug}" class="hub-link">{hub.name}</a>
@@ -81,15 +93,12 @@
 
 		<div id="game-list" class="game-catalog">
 			{#each gameCategories as category}
-				<div
-					class="category"
-					in:fade={{ duration: 800, delay: category.delay }}
-				>
-					<h2 class="category-title">
-						<a href="/{category.slug}" class="category-link"
-							>{category.name}</a
-						>
-					</h2>
+				<section class="category" aria-labelledby="cat-{category.slug}">
+					<div class="category-header">
+						<h2 id="cat-{category.slug}" class="category-title">
+							<a href="/{category.slug}" class="category-link">{category.name}</a>
+						</h2>
+					</div>
 					<div class="game-grid">
 						{#each category.games as game}
 							<a
@@ -100,14 +109,12 @@
 								<div class="card-content">
 									<h3>{game.label}</h3>
 									<p>{game.description}</p>
-									<span class="card-cta"
-										>{getPlayAnchorText(game)} &rarr;</span
-									>
+									<span class="card-cta">{getPlayAnchorText(game)} &rarr;</span>
 								</div>
 							</a>
 						{/each}
 					</div>
-				</div>
+				</section>
 			{/each}
 		</div>
 	</div>
@@ -115,312 +122,210 @@
 
 <style>
 	.main-container {
-		height: calc(100vh - var(--byline-height, 26px));
-		overflow: hidden;
-		background: var(--app-bg);
-		display: flex;
-	}
-
-	.main-container.centered {
-		align-items: stretch;
-		justify-content: center;
-	}
-
-	/* Menu Screen Styles */
-	.menu-screen {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: flex-start;
+		min-height: calc(100vh - var(--byline-height, 28px));
+		background: var(--bg-page);
 		width: 100%;
-		height: 100%;
-		padding: clamp(0.75rem, 1.5vmin, 1.25rem) clamp(0.9rem, 1.8vw, 1.75rem);
-		overflow: hidden;
+	}
+
+	.menu-screen {
+		max-width: 1280px;
+		margin: 0 auto;
+		padding: 48px 24px 64px;
 	}
 
 	.header {
-		text-align: center;
-		margin-bottom: clamp(0.65rem, 1.4vmin, 1rem);
+		margin-bottom: 36px;
+	}
+
+	h1.brand-row {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-size: clamp(24px, 3vw, 32px);
+		font-weight: 600;
+		letter-spacing: -0.025em;
+		margin: 0 0 16px;
+		color: var(--text-primary);
+		line-height: 1.1;
+	}
+
+	.brand-mark {
+		width: 24px;
+		height: 24px;
+		color: var(--accent);
 		flex-shrink: 0;
 	}
 
-	h1 {
-		font-size: clamp(1.85rem, 3.8vmin, 3.1rem);
-		font-weight: 900;
-		letter-spacing: -0.08em;
-		margin: 0;
-		color: var(--app-text);
-		text-transform: uppercase;
-		line-height: 1;
-	}
-
 	.highlight {
-		color: var(--color-bittersweet);
-	}
-
-	p.app-subtitle {
-		font-size: clamp(0.64rem, 1.1vmin, 0.85rem);
-		font-weight: 700;
-		color: var(--app-muted-text);
-		letter-spacing: 0.24em;
-		margin-top: 0.25rem;
+		color: var(--accent);
 	}
 
 	.hub-nav {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.4rem;
-		margin-top: 0.6rem;
+		gap: 8px;
 	}
 
 	.hub-link {
-		font-size: 0.74rem;
-		font-weight: 700;
-		color: var(--app-muted-text);
+		display: inline-flex;
+		align-items: center;
+		height: 32px;
+		padding: 0 12px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--text-secondary);
 		text-decoration: none;
-		padding: 0.26rem 0.65rem;
-		border-radius: 999px;
-		background: var(--panel-bg);
-		border: 1px solid var(--panel-border);
+		border-radius: 8px;
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
 		transition:
-			color 0.2s ease,
-			border-color 0.2s ease;
+			color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			background-color 150ms var(--ease-out);
 	}
 
 	.hub-link:hover {
-		color: var(--color-bittersweet);
-		border-color: var(--color-bittersweet);
+		color: var(--text-primary);
+		background: var(--bg-raised);
+		border-color: var(--accent);
+	}
+
+	.game-catalog {
+		display: flex;
+		flex-direction: column;
+		gap: 40px;
+	}
+
+	.category-header {
+		padding-bottom: 12px;
+		margin-bottom: 16px;
+		border-bottom: 1px solid var(--hairline);
+	}
+
+	.category-title {
+		font-size: 18px;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		color: var(--text-primary);
+		margin: 0;
 	}
 
 	.category-link {
 		color: inherit;
 		text-decoration: none;
+		transition: color 150ms var(--ease-out);
 	}
 
 	.category-link:hover {
-		text-decoration: underline;
-	}
-
-	.card-cta {
-		display: inline-block;
-		margin-top: 0.15rem;
-		font-size: 0.7rem;
-		font-weight: 700;
-		color: var(--color-bittersweet);
-	}
-
-	.game-catalog {
-		width: 100%;
-		flex: 1;
-		min-height: 0;
-		height: 100%;
-		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: clamp(0.65rem, 1.1vw, 1.1rem);
-		align-items: stretch;
-	}
-
-	.category {
-		background: var(--panel-bg);
-		border: 1px solid var(--panel-border);
-		border-radius: 14px;
-		padding: clamp(0.7rem, 1.2vmin, 1rem);
-		backdrop-filter: blur(8px);
-		display: flex;
-		flex-direction: column;
-		height: 100%;
-		min-height: 0;
-	}
-
-	.category-title {
-		font-size: clamp(0.85rem, 1.4vmin, 1.05rem);
-		color: var(--color-illusion);
-		margin: 0 0 0.75rem;
-		font-weight: 800;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		border-bottom: 1px solid var(--panel-border);
-		padding-bottom: 0.4rem;
-		flex-shrink: 0;
+		color: var(--accent);
 	}
 
 	.game-grid {
-		display: flex;
-		flex-direction: column;
-		gap: clamp(0.6rem, 1.1vh, 0.95rem);
-		width: 100%;
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding-right: 0.25rem;
-		scrollbar-width: thin;
-		scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-	}
-
-	.game-grid::-webkit-scrollbar {
-		width: 5px;
-	}
-
-	.game-grid::-webkit-scrollbar-thumb {
-		background: rgba(255, 255, 255, 0.18);
-		border-radius: 999px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 12px;
 	}
 
 	.game-card {
-		background: color-mix(in srgb, var(--panel-bg) 95%, transparent);
-		border: 1px solid var(--panel-border);
-		border-radius: 14px;
-		padding: clamp(0.8rem, 1.3vmin, 1.15rem) clamp(0.85rem, 1.4vmin, 1.2rem);
+		background: var(--bg-card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: 12px;
+		padding: 16px;
 		display: flex;
-		align-items: center;
-		gap: clamp(0.75rem, 1.2vmin, 1.05rem);
+		align-items: flex-start;
+		gap: 14px;
 		cursor: pointer;
+		box-shadow: var(--shadow-card);
 		transition:
-			background 0.2s ease,
-			border-color 0.2s ease,
-			transform 0.2s ease;
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out);
 		text-align: left;
-		position: relative;
-		overflow: hidden;
-		backdrop-filter: blur(6px);
-		color: var(--app-text);
+		color: var(--text-primary);
 		text-decoration: none;
-		flex: none;
-		height: clamp(96px, 13.5vh, 136px);
 	}
 
 	.game-card:hover {
-		background: color-mix(in srgb, var(--panel-bg) 82%, var(--app-text) 8%);
-		border-color: var(--color-illusion);
-		transform: translateY(-1px);
+		background: var(--bg-raised);
+		border-color: var(--accent);
 	}
 
 	.card-icon {
-		background: color-mix(in srgb, var(--panel-bg) 86%, var(--app-text) 6%);
-		width: clamp(2.75rem, 4.2vmin, 3.5rem);
-		height: clamp(2.75rem, 4.2vmin, 3.5rem);
+		background: var(--bg-raised);
+		border: 1px solid var(--hairline);
+		width: 40px;
+		height: 40px;
 		flex-shrink: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		border-radius: 0.75rem;
-		transition: transform 0.4s ease;
+		border-radius: 8px;
+		color: var(--text-secondary);
+		transition:
+			color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out);
+	}
+
+	.game-card:hover .card-icon {
+		color: var(--accent);
+		border-color: var(--hairline-strong);
 	}
 
 	.card-icon :global(svg) {
-		width: 54%;
-		height: 54%;
+		width: 20px;
+		height: 20px;
 	}
 
 	.card-content {
 		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
 
 	.card-content h3 {
-		margin: 0 0 0.22rem;
-		font-size: clamp(0.98rem, 1.65vmin, 1.22rem);
-		font-weight: 800;
-		line-height: 1.18;
+		margin: 0;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.3;
+		color: var(--text-primary);
 	}
 
 	.card-content p {
 		margin: 0;
-		font-size: clamp(0.78rem, 1.18vmin, 0.92rem);
-		color: var(--app-muted-text);
-		line-height: 1.38;
+		font-size: 13px;
+		color: var(--text-secondary);
+		line-height: 1.45;
 		display: -webkit-box;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
 
 	.card-cta {
 		display: inline-block;
-		margin-top: 0.3rem;
-		font-size: clamp(0.74rem, 1.08vmin, 0.85rem);
-		font-weight: 700;
-		color: var(--color-bittersweet);
-	}
-
-	@media (max-width: 1200px) {
-		.main-container {
-			height: auto;
-			min-height: 100vh;
-			overflow: visible;
-		}
-
-		.menu-screen {
-			height: auto;
-			min-height: 100vh;
-			overflow-y: auto;
-		}
-
-		.game-catalog {
-			flex: none;
-			height: auto;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			max-width: min(980px, 96vw);
-		}
-
-		.category {
-			height: auto;
-		}
-
-		.game-grid {
-			display: grid;
-			flex: none;
-			overflow-y: visible;
-			padding-right: 0;
-			grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-		}
-
-		.game-card {
-			height: auto;
-			min-height: 82px;
-		}
+		margin-top: 4px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--accent);
 	}
 
 	@media (max-width: 700px) {
-		.main-container.centered {
-			align-items: flex-start;
-		}
-
 		.menu-screen {
-			padding: 1.1rem 0.8rem 1.4rem;
+			padding: 32px 16px 48px;
 		}
 
 		.header {
-			margin-bottom: 1rem;
+			margin-bottom: 32px;
 		}
 
 		.game-catalog {
-			gap: 0.9rem;
-		}
-
-		.category {
-			padding: 0.7rem;
+			gap: 32px;
 		}
 
 		.game-grid {
 			grid-template-columns: 1fr;
-			gap: 0.6rem;
-		}
-
-		.game-card {
-			min-height: 74px;
-			padding: 0.7rem;
-		}
-
-		.card-icon {
-			width: 2.35rem;
-			height: 2.35rem;
-		}
-
-		.card-content p {
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
+			gap: 8px;
 		}
 	}
 </style>
