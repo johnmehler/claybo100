@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 
@@ -52,6 +52,11 @@
 	let bestStreak = $state(0);
 	let missed = $state<MissedItem[]>([]);
 
+	let worksheetQuestions = $state<Question[]>([]);
+	let worksheetSelected = $state<(string | null)[]>([]);
+	let activeRow = $state(0);
+	let lastCorrection = $state<string | null>(null);
+
 	let timeLeft = $state(60);
 	let elapsedMs = $state(0);
 	let startTimestamp = 0;
@@ -84,8 +89,20 @@
 			if (d !== correct && !unique.includes(d)) unique.push(d);
 			if (unique.length === 4) break;
 		}
+		const numMatch = correct.replace('−', '-').match(/^-?\d+$/);
+		let offset = 1;
 		while (unique.length < 4) {
-			const fallback = `${randInt(1, 9)}x`;
+			let fallback: string;
+			if (numMatch) {
+				const base = Number(numMatch[0]);
+				const candidate = base + (offset % 2 === 1 ? Math.ceil(offset / 2) : -Math.ceil(offset / 2));
+				fallback = candidate < 0 ? `−${Math.abs(candidate)}` : `${candidate}`;
+				offset += 1;
+			} else if (correct.endsWith(' + C')) {
+				fallback = `${randInt(1, 9)}x${sup(randInt(2, 4))} + C`;
+			} else {
+				fallback = `${randInt(1, 9)}x`;
+			}
 			if (!unique.includes(fallback)) unique.push(fallback);
 		}
 		return shuffle(unique);
@@ -121,6 +138,16 @@
 
 	function genDerivative(diff: Difficulty): Question {
 		if (diff === 'easy') {
+			const kind = randInt(0, 2);
+			if (kind === 0) {
+				const c = randInt(2, 15);
+				return {
+					prompt: `d/dx (${c})`,
+					sublabel: 'Constant Rule',
+					answer: '0',
+					choices: makeChoices('0', [`${c}`, '1', `${c}x`])
+				};
+			}
 			const a = randInt(1, 6);
 			const n = randInt(1, 4);
 			if (n === 1) {
@@ -129,13 +156,13 @@
 					prompt: `d/dx (${a}x + ${c})`,
 					sublabel: 'Derivative',
 					answer: `${a}`,
-					choices: makeChoices(`${a}`, [`${a}x`, `${a + c}`, `0`])
+					choices: makeChoices(`${a}`, [`${a}x`, `${a + c}`, '0'])
 				};
 			}
 			const ans = term(a * n, n - 1);
 			return {
 				prompt: `d/dx (${term(a, n)})`,
-				sublabel: 'Derivative',
+				sublabel: 'Power Rule',
 				answer: ans,
 				choices: makeChoices(ans, [
 					term(a, n - 1),
@@ -168,7 +195,9 @@
 				['d/dx (cos x)', '−sin x', ['sin x', '−cos x', 'cos x']],
 				['d/dx (eˣ)', 'eˣ', ['xeˣ⁻¹', 'ln x', 'eˣ⁺¹']],
 				['d/dx (ln x)', '1/x', ['ln x', 'eˣ', '−1/x²']],
-				['d/dx (tan x)', 'sec²x', ['sec x', '−sec²x', 'cot x']]
+				['d/dx (tan x)', 'sec²x', ['sec x', '−sec²x', 'cot x']],
+				['d/dx (sec x)', 'sec x tan x', ['sec²x', '−csc x cot x', 'tan²x']],
+				['d/dx (1/x)', '−1/x²', ['1/x²', 'ln|x|', '−1/x']]
 			];
 			const [prompt, answer, dist] = trigPool[randInt(0, trigPool.length - 1)];
 			return {
@@ -179,19 +208,24 @@
 			};
 		}
 
-		// hard: chain rule / higher powers
+		// hard: chain rule, product rule, inverse trig
 		const k = randInt(2, 5);
+		const expPrev = k - 1 === 1 ? 'eˣ' : `e^(${k - 1}x)`;
 		const hardPool: [string, string, string[]][] = [
 			[`d/dx (sin(${k}x))`, `${k}cos(${k}x)`, [`cos(${k}x)`, `−${k}cos(${k}x)`, `${k}sin(${k}x)`]],
 			[`d/dx (cos(${k}x))`, `−${k}sin(${k}x)`, [`${k}sin(${k}x)`, `−sin(${k}x)`, `−${k}cos(${k}x)`]],
-			[`d/dx (e^(${k}x))`, `${k}e^(${k}x)`, [`e^(${k}x)`, `${k}xe^(${k}x)`, `e^(${k - 1}x)`]],
-			[`d/dx (ln(${k}x))`, `1/x`, [`${k}/x`, `1/(${k}x)`, `ln(${k})`]],
-			[`d/dx (√x)`, `1/(2√x)`, [`2√x`, `1/√x`, `−1/(2√x)`]]
+			[`d/dx (e^(${k}x))`, `${k}e^(${k}x)`, [`e^(${k}x)`, `${k}xe^(${k}x)`, expPrev]],
+			[`d/dx (ln(${k}x))`, '1/x', [`${k}/x`, `1/(${k}x)`, `ln(${k})`]],
+			['d/dx (√x)', '1/(2√x)', ['2√x', '1/√x', '−1/(2√x)']],
+			['d/dx (x eˣ)', '(x + 1)eˣ', ['xeˣ', 'eˣ', '(x − 1)eˣ']],
+			['d/dx (x ln x)', 'ln x + 1', ['1/x', 'ln x', 'x + ln x']],
+			['d/dx (arctan x)', '1/(1 + x²)', ['1/√(1 − x²)', '−1/(1 + x²)', 'sec²x']],
+			[`d/dx ((x + 1)${sup(k)})`, `${k}(x + 1)${sup(k - 1)}`, [`(x + 1)${sup(k - 1)}`, `${k}(x + 1)${sup(k)}`, `${k}x${sup(k - 1)}`]]
 		];
 		const [prompt, answer, dist] = hardPool[randInt(0, hardPool.length - 1)];
 		return {
 			prompt,
-			sublabel: 'Chain & Special Rules',
+			sublabel: 'Chain & Product Rules',
 			answer,
 			choices: makeChoices(answer, dist)
 		};
@@ -199,19 +233,28 @@
 
 	function genIntegral(diff: Difficulty): Question {
 		if (diff === 'easy') {
+			const kind = randInt(0, 2);
+			if (kind === 0) {
+				const c = randInt(2, 9);
+				return {
+					prompt: `∫ ${c} dx`,
+					sublabel: 'Indefinite Integral',
+					answer: `${c}x + C`,
+					choices: makeChoices(`${c}x + C`, [`0`, `${c} + C`, `${c}x² + C`])
+				};
+			}
 			const n = randInt(1, 3);
 			const mult = randInt(1, 4);
 			const coeff = mult * (n + 1);
-			const upper = randInt(1, 3);
-			const val = mult * Math.pow(upper, n + 1);
+			const ans = `${term(mult, n + 1)} + C`;
 			return {
-				prompt: `∫₀${sup(upper)} ${term(coeff, n)} dx`,
-				sublabel: 'Definite Integral',
-				answer: `${val}`,
-				choices: makeChoices(`${val}`, [
-					`${val + upper}`,
-					`${coeff * Math.pow(upper, n)}`,
-					`${Math.max(1, val - mult)}`
+				prompt: `∫ ${term(coeff, n)} dx`,
+				sublabel: 'Indefinite Integral',
+				answer: ans,
+				choices: makeChoices(ans, [
+					`${term(coeff * n, Math.max(0, n - 1))} + C`,
+					`${term(coeff, n + 1)} + C`,
+					`${term(mult, n)} + C`
 				])
 			};
 		}
@@ -219,18 +262,19 @@
 		if (diff === 'medium') {
 			const kind = randInt(0, 1);
 			if (kind === 0) {
-				const n = randInt(1, 4);
+				const n = randInt(1, 3);
 				const mult = randInt(1, 4);
 				const coeff = mult * (n + 1);
-				const ans = `${term(mult, n + 1)} + C`;
+				const upper = randInt(1, 3);
+				const val = mult * Math.pow(upper, n + 1);
 				return {
-					prompt: `∫ ${term(coeff, n)} dx`,
-					sublabel: 'Indefinite Integral',
-					answer: ans,
-					choices: makeChoices(ans, [
-						`${term(coeff * n, Math.max(0, n - 1))} + C`,
-						`${term(coeff, n + 1)} + C`,
-						`${term(mult, n)} + C`
+					prompt: `∫[0, ${upper}] ${term(coeff, n)} dx`,
+					sublabel: 'Definite Integral',
+					answer: `${val}`,
+					choices: makeChoices(`${val}`, [
+						`${val + upper}`,
+						`${coeff * Math.pow(upper, n)}`,
+						`${Math.max(0, val - mult)}`
 					])
 				};
 			}
@@ -238,7 +282,8 @@
 				['∫ cos x dx', 'sin x + C', ['−sin x + C', 'cos x + C', 'sec²x + C']],
 				['∫ sin x dx', '−cos x + C', ['cos x + C', '−sin x + C', 'tan x + C']],
 				['∫ eˣ dx', 'eˣ + C', ['xeˣ + C', 'ln x + C', 'eˣ⁺¹ + C']],
-				['∫ (1/x) dx', 'ln|x| + C', ['−1/x² + C', 'eˣ + C', 'x + C']]
+				['∫ (1/x) dx', 'ln|x| + C', ['−1/x² + C', 'eˣ + C', 'x + C']],
+				['∫ sec²x dx', 'tan x + C', ['sec x + C', 'cot x + C', '2 sec x + C']]
 			];
 			const [prompt, answer, dist] = trigPool[randInt(0, trigPool.length - 1)];
 			return {
@@ -249,18 +294,22 @@
 			};
 		}
 
-		// hard: definite integrals with trig/exp/bounds
+		// hard: definite integrals & u-substitution
+		const k = randInt(2, 5);
 		const hardPool: [string, string, string[]][] = [
-			['∫₀^π sin x dx', '2', ['0', '1', '−2']],
-			['∫₀^(π/2) cos x dx', '1', ['0', '−1', 'π/2']],
-			['∫₁^e (1/x) dx', '1', ['e', '0', 'e − 1']],
-			['∫₀¹ eˣ dx', 'e − 1', ['e', '1', 'e + 1']],
-			['∫₋₁¹ x³ dx', '0', ['2', '1/2', '−1/2']]
+			['∫[0, π] sin x dx', '2', ['0', '1', '−2']],
+			['∫[0, π/2] cos x dx', '1', ['0', '−1', 'π/2']],
+			['∫[1, e] (1/x) dx', '1', ['e', '0', 'e − 1']],
+			['∫[0, 1] eˣ dx', 'e − 1', ['e', '1', 'e + 1']],
+			['∫[−1, 1] x³ dx', '0', ['2', '1/2', '−1/2']],
+			[`∫ e^(${k}x) dx`, `(1/${k})e^(${k}x) + C`, [`${k}e^(${k}x) + C`, `e^(${k}x) + C`, `(1/${k + 1})e^(${k}x) + C`]],
+			[`∫ cos(${k}x) dx`, `(1/${k})sin(${k}x) + C`, [`−(1/${k})sin(${k}x) + C`, `${k}sin(${k}x) + C`, `sin(${k}x) + C`]],
+			['∫ 1/(1 + x²) dx', 'arctan x + C', ['ln(1 + x²) + C', 'arcsin x + C', '−1/(1 + x²)² + C']]
 		];
 		const [prompt, answer, dist] = hardPool[randInt(0, hardPool.length - 1)];
 		return {
 			prompt,
-			sublabel: 'Definite Integral',
+			sublabel: 'Definite & u-Sub',
 			answer,
 			choices: makeChoices(answer, dist)
 		};
@@ -285,21 +334,19 @@
 			const b = randInt(1, 5);
 			const kind = randInt(0, 1);
 			if (kind === 0) {
-				// (x^2 - a^2)/(x - a) as x -> a => 2a
 				const ans = 2 * a;
 				return {
 					prompt: `lim(x→${a}) (x² − ${a * a}) / (x − ${a})`,
 					sublabel: 'Removable Discontinuity',
 					answer: `${ans}`,
-					choices: makeChoices(`${ans}`, [`${a}`, `${a * a}`, `0`])
+					choices: makeChoices(`${ans}`, [`${a}`, `${a * a}`, '0'])
 				};
 			}
-			// (ax^2 + b) / (x^2 - 1) as x -> inf => a
 			return {
 				prompt: `lim(x→∞) (${a}x² + ${b}) / (x² − 1)`,
 				sublabel: 'Limit at Infinity',
 				answer: `${a}`,
-				choices: makeChoices(`${a}`, [`${b}`, `0`, `∞`])
+				choices: makeChoices(`${a}`, [`${b}`, '0', '∞'])
 			};
 		}
 
@@ -307,8 +354,9 @@
 		const hardPool: [string, string, string[]][] = [
 			['lim(x→0) sin(x) / x', '1', ['0', '∞', '−1']],
 			[`lim(x→0) sin(${k}x) / x`, `${k}`, ['1', `1/${k}`, '0']],
+			[`lim(x→0) tan(${k}x) / x`, `${k}`, ['1', `1/${k}`, '0']],
+			[`lim(x→0) (e^(${k}x) − 1) / x`, `${k}`, ['1', '0', 'e']],
 			['lim(x→0) (1 − cos x) / x', '0', ['1', '1/2', '∞']],
-			['lim(x→0) (eˣ − 1) / x', '1', ['0', 'e', '∞']],
 			['lim(x→∞) (1 + 1/x)ˣ', 'e', ['1', '0', '∞']]
 		];
 		const [prompt, answer, dist] = hardPool[randInt(0, hardPool.length - 1)];
@@ -381,12 +429,25 @@
 		bestStreak = 0;
 		missed = [];
 		feedback = 'none';
+		lastCorrection = null;
 		isNewBest = false;
 		phase = 'playing';
 		timeLeft = SPRINT_SECONDS;
 		elapsedMs = 0;
 		loadBestRecord();
-		currentQuestion = generateQuestion(mode, difficulty);
+
+		if (format === 'fifteen') {
+			const list: Question[] = [];
+			for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+				list.push(generateQuestion(mode, difficulty, list[i - 1]?.prompt));
+			}
+			worksheetQuestions = list;
+			worksheetSelected = Array(TOTAL_QUESTIONS).fill(null);
+			activeRow = 0;
+		} else {
+			currentQuestion = generateQuestion(mode, difficulty);
+		}
+
 		startTimestamp = performance.now();
 
 		timerHandle = setInterval(() => {
@@ -401,6 +462,47 @@
 				}
 			}
 		}, 100);
+	}
+
+	function gradeWorksheet() {
+		if (phase !== 'playing' || format !== 'fifteen') return;
+		let correctCount = 0;
+		let curStreak = 0;
+		let maxStreak = 0;
+		const missedList: MissedItem[] = [];
+
+		worksheetQuestions.forEach((q, idx) => {
+			const picked = worksheetSelected[idx];
+			if (picked === q.answer) {
+				correctCount += 1;
+				curStreak += 1;
+				if (curStreak > maxStreak) maxStreak = curStreak;
+			} else {
+				curStreak = 0;
+				missedList.push({
+					question: q.prompt,
+					yourAnswer: picked ?? 'Blank',
+					correctAnswer: q.answer
+				});
+			}
+		});
+
+		solved = correctCount;
+		attempts = TOTAL_QUESTIONS;
+		streak = curStreak;
+		bestStreak = maxStreak;
+		missed = missedList;
+		finishDrill();
+	}
+
+	function selectWorksheetChoice(idx: number, choice: string) {
+		if (phase !== 'playing' || format !== 'fifteen') return;
+		worksheetSelected[idx] = choice;
+		if (idx < TOTAL_QUESTIONS - 1) {
+			activeRow = idx + 1;
+		} else {
+			activeRow = idx;
+		}
 	}
 
 	function finishDrill() {
@@ -437,14 +539,12 @@
 			solved += 1;
 			streak += 1;
 			if (streak > bestStreak) bestStreak = streak;
+			lastCorrection = null;
 			triggerFeedback('correct');
-			if (format === 'fifteen' && solved >= TOTAL_QUESTIONS) {
-				finishDrill();
-				return;
-			}
 			currentQuestion = generateQuestion(mode, difficulty, currentQuestion.prompt);
 		} else {
 			streak = 0;
+			lastCorrection = `${currentQuestion.prompt} = ${currentQuestion.answer}`;
 			triggerFeedback('wrong');
 			missed = [
 				...missed,
@@ -460,6 +560,36 @@
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (phase !== 'playing') return;
+		if (format === 'fifteen') {
+			const idx = ['1', '2', '3', '4'].indexOf(e.key);
+			const q = worksheetQuestions[activeRow];
+			if (idx !== -1 && q?.choices[idx]) {
+				e.preventDefault();
+				selectWorksheetChoice(activeRow, q.choices[idx]);
+			} else if (e.key === 'Enter') {
+				e.preventDefault();
+				if (activeRow < TOTAL_QUESTIONS - 1) {
+					activeRow += 1;
+				} else {
+					gradeWorksheet();
+				}
+			} else if (e.key === 'Tab') {
+				e.preventDefault();
+				if (e.shiftKey) {
+					activeRow = Math.max(0, activeRow - 1);
+				} else {
+					activeRow = Math.min(TOTAL_QUESTIONS - 1, activeRow + 1);
+				}
+			} else if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				activeRow = Math.min(TOTAL_QUESTIONS - 1, activeRow + 1);
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				activeRow = Math.max(0, activeRow - 1);
+			}
+			return;
+		}
+
 		const idx = ['1', '2', '3', '4'].indexOf(e.key);
 		if (idx !== -1 && currentQuestion.choices[idx]) {
 			e.preventDefault();
@@ -481,10 +611,13 @@
 	}
 
 	const accuracy = $derived(attempts > 0 ? Math.round((solved / attempts) * 100) : 100);
+	const ratePerMin = $derived(
+		elapsedMs > 500 ? Math.round((solved / (elapsedMs / 60000)) * 10) / 10 : 0
+	);
 
 	$effect(() => {
 		const _id = gameId;
-		startDrill();
+		untrack(() => startDrill());
 	});
 
 	$effect(() => {
@@ -509,8 +642,8 @@
 	<p>Practice derivatives, integrals, and limits at speed.</p>
 	<ul>
 		<li><strong>Pick a topic:</strong> Derivatives, Integrals, Limits, or Mixed.</li>
-		<li><strong>Answer quickly:</strong> Click an option or press keys <strong>1–4</strong>.</li>
-		<li><strong>Formats:</strong> Race a <strong>60s Sprint</strong> or complete <strong>15 Questions</strong> as fast as you can.</li>
+		<li><strong>60s Sprint:</strong> Click an option or press keys <strong>1–4</strong> to answer as many as you can in 60s.</li>
+		<li><strong>Worksheet (15):</strong> All 15 questions appear in a table. Press <strong>1–4</strong> or click to answer, use <strong>Tab</strong> or <strong>Enter</strong> to advance, and press <strong>Enter</strong> on question #15 to submit and grade.</li>
 	</ul>
 </Instructions>
 
@@ -562,7 +695,7 @@
 						startDrill();
 					}}
 				>
-					15 Questions
+					Worksheet (15)
 				</button>
 			</div>
 
@@ -592,8 +725,16 @@
 			</span>
 		</div>
 		<div class="hud-card">
-			<span class="hud-label">SOLVED</span>
-			<span class="hud-value">{format === 'fifteen' ? `${solved} / ${TOTAL_QUESTIONS}` : solved}</span>
+			<span class="hud-label">{format === 'fifteen' && phase === 'playing' ? 'ANSWERED' : 'SOLVED'}</span>
+			<span class="hud-value">
+				{#if format === 'fifteen' && phase === 'playing'}
+					{worksheetSelected.filter((c) => c !== null).length} / {TOTAL_QUESTIONS}
+				{:else if format === 'fifteen'}
+					{solved} / {TOTAL_QUESTIONS}
+				{:else}
+					{solved}
+				{/if}
+			</span>
 		</div>
 		<div class="hud-card">
 			<span class="hud-label">STREAK</span>
@@ -612,19 +753,68 @@
 	</div>
 
 	{#if phase === 'playing'}
-		<div class="stage-card" class:flash-correct={feedback === 'correct'} class:flash-wrong={feedback === 'wrong'}>
-			<span class="topic-tag">{currentQuestion.sublabel}</span>
-			<div class="prompt-text">{currentQuestion.prompt}</div>
+		{#if format === 'sprint'}
+			<div class="stage-card" class:flash-correct={feedback === 'correct'} class:flash-wrong={feedback === 'wrong'}>
+				<span class="topic-tag">{currentQuestion.sublabel}</span>
+				<div class="prompt-text">{currentQuestion.prompt}</div>
 
-			<div class="choices-grid">
-				{#each currentQuestion.choices as choice, i}
-					<button type="button" class="choice-btn" onclick={() => selectChoice(choice)}>
-						<span class="choice-key">{i + 1}</span>
-						<span class="choice-val">{choice}</span>
-					</button>
-				{/each}
+				{#if lastCorrection}
+					<div class="correction-note" role="status">Correct answer: <strong>{lastCorrection}</strong></div>
+				{/if}
+
+				<div class="choices-grid">
+					{#each currentQuestion.choices as choice, i}
+						<button type="button" class="choice-btn" onclick={() => selectChoice(choice)}>
+							<span class="choice-key">{i + 1}</span>
+							<span class="choice-val">{choice}</span>
+						</button>
+					{/each}
+				</div>
 			</div>
-		</div>
+		{:else}
+			<div class="worksheet-card">
+				<div class="worksheet-hint">
+					<span>Keys <strong>1–4</strong> answer &bull; <strong>Tab</strong> / <strong>Enter</strong> advance</span>
+					<span><strong>Enter</strong> on #{TOTAL_QUESTIONS} grades</span>
+				</div>
+				<div class="worksheet-table" role="grid" aria-label="15-question calculus worksheet">
+					{#each worksheetQuestions as q, idx}
+						<div
+							class="ws-row"
+							class:active={activeRow === idx}
+							role="row"
+							tabindex="-1"
+							onclick={() => (activeRow = idx)}
+							onkeydown={() => {}}
+						>
+							<span class="ws-num">{idx + 1}.</span>
+							<span class="ws-prompt">{q.prompt}</span>
+							<div class="ws-choices">
+								{#each q.choices as choice, cIdx}
+									<button
+										type="button"
+										class="ws-choice"
+										class:selected={worksheetSelected[idx] === choice}
+										onclick={(e) => {
+											e.stopPropagation();
+											selectWorksheetChoice(idx, choice);
+										}}
+									>
+										<span class="ws-ckey">{cIdx + 1}</span>
+										<span>{choice}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+				<div class="worksheet-footer">
+					<button type="button" class="play-again-btn" onclick={gradeWorksheet}>
+						Submit &amp; Grade Worksheet
+					</button>
+				</div>
+			</div>
+		{/if}
 	{:else}
 		<div class="results-card" in:fade={{ duration: 200 }}>
 			<div class="results-header">
@@ -644,8 +834,8 @@
 					<span class="res-val">{accuracy}%</span>
 				</div>
 				<div class="res-stat">
-					<span class="res-label">Best Streak</span>
-					<span class="res-val">{bestStreak}</span>
+					<span class="res-label">Per Min</span>
+					<span class="res-val">{ratePerMin}</span>
 				</div>
 				<div class="res-stat">
 					<span class="res-label">Time</span>
@@ -657,7 +847,7 @@
 				<div class="missed-box">
 					<h4>Review Missed ({missed.length})</h4>
 					<div class="missed-list">
-						{#each missed.slice(0, 8) as item}
+						{#each missed as item}
 							<div class="missed-item">
 								<span>{item.question}</span>
 								<span class="missed-wrong">You: {item.yourAnswer}</span>
@@ -742,7 +932,7 @@
 
 	.pill-group {
 		display: inline-flex;
-		background: color-mix(in srgb, var(--panel-bg) 60%, black 15%);
+		background: var(--bg-raised, var(--panel-bg));
 		border: 1px solid var(--panel-border);
 		border-radius: 10px;
 		padding: 0.2rem;
@@ -847,6 +1037,14 @@
 		letter-spacing: -0.02em;
 	}
 
+	.correction-note {
+		font-size: 0.85rem;
+		color: var(--color-bittersweet);
+		background: color-mix(in srgb, var(--color-bittersweet) 10%, transparent);
+		padding: 0.3rem 0.75rem;
+		border-radius: 8px;
+	}
+
 	.choices-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -862,7 +1060,7 @@
 		padding: 0.9rem 1rem;
 		border-radius: 12px;
 		border: 1px solid var(--panel-border);
-		background: color-mix(in srgb, var(--panel-bg) 85%, white 5%);
+		background: var(--bg-raised, var(--panel-bg));
 		color: var(--game-text-primary);
 		font-size: 1.05rem;
 		font-weight: 800;
@@ -885,7 +1083,8 @@
 		height: 1.65rem;
 		border-radius: 6px;
 		font-size: 0.78rem;
-		background: rgba(255, 255, 255, 0.08);
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
 		color: var(--game-text-soft);
 		flex-shrink: 0;
 	}
@@ -918,8 +1117,8 @@
 		font-weight: 900;
 		padding: 0.3rem 0.7rem;
 		border-radius: 999px;
-		background: rgba(105, 175, 75, 0.2);
-		color: #8ee06d;
+		background: color-mix(in srgb, var(--color-apple) 18%, transparent);
+		color: var(--color-apple);
 	}
 
 	.results-grid {
@@ -929,7 +1128,8 @@
 	}
 
 	.res-stat {
-		background: rgba(255, 255, 255, 0.04);
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
 		border-radius: 12px;
 		padding: 0.75rem;
 		display: flex;
@@ -968,16 +1168,125 @@
 		font-size: 0.84rem;
 		padding: 0.45rem 0.7rem;
 		border-radius: 8px;
-		background: rgba(255, 255, 255, 0.04);
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
 	}
 
 	.missed-wrong {
-		color: #ff6e61;
+		color: var(--color-bittersweet);
 	}
 
 	.missed-right {
-		color: #69af4b;
+		color: var(--color-apple);
 		font-weight: 700;
+	}
+
+	.worksheet-card {
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 20px;
+		padding: 1.15rem 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.worksheet-hint {
+		display: flex;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		font-size: 0.78rem;
+		color: var(--game-text-muted);
+	}
+
+	.worksheet-table {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.ws-row {
+		display: grid;
+		grid-template-columns: 2rem minmax(150px, 1fr) 2fr;
+		align-items: center;
+		gap: 0.65rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 12px;
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+
+	.ws-row.active {
+		border-color: var(--color-bittersweet);
+		background: color-mix(in srgb, var(--color-bittersweet) 8%, var(--panel-bg));
+	}
+
+	.ws-num {
+		font-size: 0.8rem;
+		font-weight: 800;
+		color: var(--game-text-soft);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ws-prompt {
+		font-size: 0.98rem;
+		font-weight: 800;
+	}
+
+	.ws-choices {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.35rem;
+	}
+
+	.ws-choice {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.35rem 0.5rem;
+		border-radius: 8px;
+		border: 1px solid var(--panel-border);
+		background: var(--panel-bg);
+		color: var(--game-text-primary);
+		font-size: 0.8rem;
+		font-weight: 700;
+		cursor: pointer;
+		text-align: left;
+		transition: border-color 0.12s ease, background 0.12s ease;
+	}
+
+	.ws-choice:hover {
+		border-color: var(--color-bittersweet);
+	}
+
+	.ws-choice.selected {
+		background: var(--color-bittersweet);
+		border-color: var(--color-bittersweet);
+		color: var(--game-text-on-accent);
+	}
+
+	.ws-ckey {
+		font-size: 0.68rem;
+		opacity: 0.7;
+		flex-shrink: 0;
+	}
+
+	.worksheet-footer {
+		display: flex;
+		justify-content: center;
+		padding-top: 0.25rem;
+	}
+
+	@media (max-width: 640px) {
+		.ws-row {
+			grid-template-columns: 1.8rem 1fr;
+		}
+		.ws-choices {
+			grid-column: 1 / -1;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 
 	.results-actions {
@@ -1013,7 +1322,15 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
-		.choices-grid {
+		.correction-note {
+		font-size: 0.85rem;
+		color: var(--color-bittersweet);
+		background: color-mix(in srgb, var(--color-bittersweet) 10%, transparent);
+		padding: 0.3rem 0.75rem;
+		border-radius: 8px;
+	}
+
+	.choices-grid {
 			grid-template-columns: 1fr;
 		}
 	}

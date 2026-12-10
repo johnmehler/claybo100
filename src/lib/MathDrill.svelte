@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 
@@ -84,6 +84,11 @@
 	let bestStreak = $state(0);
 	let missed = $state<MissedItem[]>([]);
 
+	let worksheetProblems = $state<Problem[]>([]);
+	let worksheetAnswers = $state<string[]>([]);
+	let worksheetInputs = $state<(HTMLInputElement | null)[]>([]);
+	let activeRow = $state(0);
+
 	let timeLeft = $state(60);
 	let elapsedMs = $state(0);
 	let startTimestamp = 0;
@@ -158,14 +163,14 @@
 				b = Math.min(x, y);
 				answer = a - b;
 			} else if (op === '×') {
-				const max = d === 'easy' ? 5 : d === 'medium' ? 10 : 12;
-				const min = d === 'easy' ? 1 : 2;
+				const max = d === 'easy' ? 5 : d === 'medium' ? 12 : 19;
+				const min = d === 'easy' ? 1 : d === 'medium' ? 2 : 3;
 				a = randInt(min, max);
-				b = randInt(min, max);
+				b = randInt(min, d === 'hard' ? 12 : max);
 				answer = a * b;
 			} else {
-				const maxFactor = d === 'easy' ? 5 : d === 'medium' ? 10 : 12;
-				const minFactor = d === 'easy' ? 1 : 2;
+				const maxFactor = d === 'easy' ? 5 : d === 'medium' ? 12 : 15;
+				const minFactor = d === 'easy' ? 1 : d === 'medium' ? 2 : 3;
 				b = randInt(minFactor, maxFactor);
 				answer = randInt(minFactor, maxFactor);
 				a = b * answer;
@@ -199,6 +204,16 @@
 
 	function focusInput() {
 		if (phase !== 'playing' || instructions?.isOpen()) return;
+		if (format === 'twenty') {
+			const target = worksheetInputs[activeRow] ?? worksheetInputs[0];
+			target?.focus({ preventScroll: true });
+			tick().then(() => {
+				if (phase === 'playing' && !instructions?.isOpen()) {
+					(worksheetInputs[activeRow] ?? worksheetInputs[0])?.focus({ preventScroll: true });
+				}
+			});
+			return;
+		}
 		inputEl?.focus({ preventScroll: true });
 		tick().then(() => {
 			if (phase === 'playing' && !instructions?.isOpen()) {
@@ -221,7 +236,20 @@
 		timeLeft = SPRINT_SECONDS;
 		elapsedMs = 0;
 		phase = 'playing';
-		currentProblem = generateProblem(mode, difficulty);
+
+		if (format === 'twenty') {
+			const list: Problem[] = [];
+			for (let i = 0; i < TOTAL_TWENTY; i++) {
+				list.push(generateProblem(mode, difficulty, list[i - 1]));
+			}
+			worksheetProblems = list;
+			worksheetAnswers = Array(TOTAL_TWENTY).fill('');
+			worksheetInputs = Array(TOTAL_TWENTY).fill(null);
+			activeRow = 0;
+		} else {
+			currentProblem = generateProblem(mode, difficulty);
+		}
+
 		startTimestamp = performance.now();
 
 		timerHandle = setInterval(() => {
@@ -238,6 +266,72 @@
 		}, 100);
 
 		focusInput();
+	}
+
+	function gradeWorksheet() {
+		if (phase !== 'playing' || format !== 'twenty') return;
+		let correctCount = 0;
+		let curStreak = 0;
+		let maxStreak = 0;
+		const missedList: MissedItem[] = [];
+
+		worksheetProblems.forEach((p, idx) => {
+			const raw = (worksheetAnswers[idx] ?? '').trim();
+			const isRight = raw !== '' && Number(raw) === p.answer;
+			if (isRight) {
+				correctCount += 1;
+				curStreak += 1;
+				if (curStreak > maxStreak) maxStreak = curStreak;
+			} else {
+				curStreak = 0;
+				missedList.push({
+					question: `${p.a} ${p.op} ${p.b}`,
+					yourAnswer: raw === '' ? 'Blank' : raw,
+					correctAnswer: p.answer
+				});
+			}
+		});
+
+		solved = correctCount;
+		attempts = TOTAL_TWENTY;
+		streak = curStreak;
+		bestStreak = maxStreak;
+		missed = missedList;
+		finishDrill();
+	}
+
+	function handleWorksheetInput(idx: number, value: string) {
+		if (phase !== 'playing') return;
+		const digitsOnly = value.replace(/[^0-9]/g, '').slice(0, 4);
+		worksheetAnswers[idx] = digitsOnly;
+		const el = worksheetInputs[idx];
+		if (el && el.value !== digitsOnly) {
+			el.value = digitsOnly;
+		}
+	}
+
+	function focusWorksheetRow(idx: number) {
+		if (idx < 0 || idx >= TOTAL_TWENTY) return;
+		activeRow = idx;
+		worksheetInputs[idx]?.focus({ preventScroll: true });
+	}
+
+	function handleWorksheetKeydown(idx: number, e: KeyboardEvent) {
+		if (phase !== 'playing') return;
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			if (idx < TOTAL_TWENTY - 1) {
+				focusWorksheetRow(idx + 1);
+			} else {
+				gradeWorksheet();
+			}
+		} else if (e.key === 'ArrowDown' && idx < TOTAL_TWENTY - 1) {
+			e.preventDefault();
+			focusWorksheetRow(idx + 1);
+		} else if (e.key === 'ArrowUp' && idx > 0) {
+			e.preventDefault();
+			focusWorksheetRow(idx - 1);
+		}
 	}
 
 	function finishDrill() {
@@ -366,7 +460,7 @@
 	}
 
 	function handleWindowKeydown(e: KeyboardEvent) {
-		if (phase !== 'playing' || instructions?.isOpen()) return;
+		if (phase !== 'playing' || format === 'twenty' || instructions?.isOpen()) return;
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		const target = e.target;
@@ -417,9 +511,11 @@
 	);
 
 	$effect(() => {
-		// Re-initialize when gameId changes
-		selectedMode = modeMap[gameId] ?? 'mixed';
-		startDrill();
+		const id = gameId;
+		untrack(() => {
+			selectedMode = modeMap[id] ?? 'mixed';
+			startDrill();
+		});
 	});
 
 	$effect(() => {
@@ -434,7 +530,7 @@
 	});
 
 	$effect(() => {
-		if (phase === 'playing' && inputEl && !instructions?.isOpen()) {
+		if (phase === 'playing' && !instructions?.isOpen() && (inputEl || worksheetInputs[0])) {
 			focusInput();
 		}
 	});
@@ -454,10 +550,8 @@
 >
 	<p>{meta.subtitle}.</p>
 	<ul>
-		<li><strong>Type your answer</strong> with your keyboard or tap the number pad.</li>
-		<li><strong>Instant advance:</strong> As soon as your digits match the right answer, it automatically scores and moves to the next problem!</li>
-		<li>Press <strong>Enter</strong> to check a number if you're unsure, or tap <strong>Skip</strong> to move on.</li>
-		<li>Choose <strong>60s Sprint</strong> to solve as many as you can in one minute, or <strong>20 Questions</strong> to race the clock.</li>
+		<li><strong>60s Sprint:</strong> Type your answer and it auto-advances as soon as your digits match.</li>
+		<li><strong>Worksheet (20):</strong> All 20 questions appear in a table. Use <strong>Tab</strong> or <strong>Enter</strong> to move to the next question, and press <strong>Enter</strong> on the last question to submit and grade!</li>
 	</ul>
 </Instructions>
 
@@ -509,7 +603,7 @@
 						startDrill();
 					}}
 				>
-					20 Questions
+					Worksheet (20)
 				</button>
 			</div>
 
@@ -539,9 +633,15 @@
 			</span>
 		</div>
 		<div class="hud-card">
-			<span class="hud-label">SOLVED</span>
+			<span class="hud-label">{format === 'twenty' && phase === 'playing' ? 'ANSWERED' : 'SOLVED'}</span>
 			<span class="hud-value">
-				{format === 'twenty' ? `${solved} / ${TOTAL_TWENTY}` : solved}
+				{#if format === 'twenty' && phase === 'playing'}
+					{worksheetAnswers.filter((a) => a.trim() !== '').length} / {TOTAL_TWENTY}
+				{:else if format === 'twenty'}
+					{solved} / {TOTAL_TWENTY}
+				{:else}
+					{solved}
+				{/if}
 			</span>
 		</div>
 		<div class="hud-card">
@@ -561,45 +661,83 @@
 	</div>
 
 	{#if phase === 'playing'}
-		<div
-			class="flashcard"
-			class:flash-correct={feedback === 'correct'}
-			class:flash-wrong={feedback === 'wrong'}
-		>
-			<div class="problem-row" aria-live="polite">
-				<span class="operand">{currentProblem.a}</span>
-				<span class="operator">{currentProblem.op}</span>
-				<span class="operand">{currentProblem.b}</span>
-				<span class="equals">=</span>
-				<input
-					bind:this={inputEl}
-					type="text"
-					inputmode="numeric"
-					pattern="[0-9]*"
-					autocomplete="off"
-					class="answer-input"
-					value={answerInput}
-					oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
-					onkeydown={handleKeydown}
-					placeholder="?"
-					aria-label="Your answer"
-				/>
-			</div>
+		{#if format === 'sprint'}
+			<div
+				class="flashcard"
+				class:flash-correct={feedback === 'correct'}
+				class:flash-wrong={feedback === 'wrong'}
+			>
+				<div class="problem-row" aria-live="polite">
+					<span class="operand">{currentProblem.a}</span>
+					<span class="operator">{currentProblem.op}</span>
+					<span class="operand">{currentProblem.b}</span>
+					<span class="equals">=</span>
+					<input
+						bind:this={inputEl}
+						type="text"
+						inputmode="numeric"
+						pattern="[0-9]*"
+						autocomplete="off"
+						class="answer-input"
+						value={answerInput}
+						oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
+						onkeydown={handleKeydown}
+						placeholder="?"
+						aria-label="Your answer"
+					/>
+				</div>
 
-			<div class="keypad" aria-label="Number pad">
-				{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d}
-					<button type="button" class="key-btn" onclick={() => pressKey(d)}>{d}</button>
-				{/each}
-				<button type="button" class="key-btn key-muted" onclick={clearInput}>CLR</button>
-				<button type="button" class="key-btn" onclick={() => pressKey('0')}>0</button>
-				<button type="button" class="key-btn key-muted" onclick={backspace} aria-label="Backspace">⌫</button>
-			</div>
+				<div class="keypad" aria-label="Number pad">
+					{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d}
+						<button type="button" class="key-btn" onclick={() => pressKey(d)}>{d}</button>
+					{/each}
+					<button type="button" class="key-btn key-muted" onclick={clearInput}>CLR</button>
+					<button type="button" class="key-btn" onclick={() => pressKey('0')}>0</button>
+					<button type="button" class="key-btn key-muted" onclick={backspace} aria-label="Backspace">⌫</button>
+				</div>
 
-			<div class="action-row">
-				<button type="button" class="secondary-btn" onclick={skipProblem}>Skip</button>
-				<button type="button" class="primary-btn" onclick={submitAnswer}>Check (Enter)</button>
+				<div class="action-row">
+					<button type="button" class="secondary-btn" onclick={skipProblem}>Skip</button>
+					<button type="button" class="primary-btn" onclick={submitAnswer}>Check (Enter)</button>
+				</div>
 			</div>
-		</div>
+		{:else}
+			<div class="worksheet-card">
+				<div class="worksheet-hint">
+					<span>Press <strong>Tab</strong> or <strong>Enter</strong> to advance</span>
+					<span><strong>Enter</strong> on #20 grades</span>
+				</div>
+				<div class="worksheet-table" role="grid" aria-label="20-question arithmetic worksheet">
+					{#each worksheetProblems as prob, idx}
+						<div class="ws-row" class:active={activeRow === idx} role="row">
+							<span class="ws-num">{idx + 1}.</span>
+							<span class="ws-expr">
+								{prob.a} <span class="operator">{prob.op}</span> {prob.b} <span class="equals">=</span>
+							</span>
+							<input
+								bind:this={worksheetInputs[idx]}
+								type="text"
+								inputmode="numeric"
+								pattern="[0-9]*"
+								autocomplete="off"
+								class="ws-input"
+								value={worksheetAnswers[idx] ?? ''}
+								onfocus={() => (activeRow = idx)}
+								oninput={(e) => handleWorksheetInput(idx, (e.currentTarget as HTMLInputElement).value)}
+								onkeydown={(e) => handleWorksheetKeydown(idx, e)}
+								placeholder="?"
+								aria-label="Question {idx + 1}: {prob.a} {prob.op} {prob.b}"
+							/>
+						</div>
+					{/each}
+				</div>
+				<div class="worksheet-footer">
+					<button type="button" class="primary-btn ws-submit" onclick={gradeWorksheet}>
+						Submit &amp; Grade Worksheet
+					</button>
+				</div>
+			</div>
+		{/if}
 	{:else if phase === 'done'}
 		<div class="report-card" in:fade={{ duration: 200 }}>
 			{#if isNewBest}
@@ -629,7 +767,7 @@
 				<div class="missed-section">
 					<h4>Review ({missed.length})</h4>
 					<div class="missed-list">
-						{#each missed.slice(0, 8) as item}
+						{#each missed as item}
 							<div class="missed-row">
 								<span class="missed-q">{item.question} = <strong>{item.correctAnswer}</strong></span>
 								<span class="missed-you">You: {item.yourAnswer}</span>
@@ -990,6 +1128,96 @@
 		gap: 0.75rem;
 		width: 100%;
 		max-width: 300px;
+	}
+
+	.worksheet-card {
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 18px;
+		padding: 1.15rem 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+
+	.worksheet-hint {
+		display: flex;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		font-size: 0.78rem;
+		color: var(--game-text-muted);
+	}
+
+	.worksheet-table {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.45rem 0.9rem;
+	}
+
+	.ws-row {
+		display: grid;
+		grid-template-columns: 2.1rem 1fr 4.8rem;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.4rem 0.65rem;
+		border-radius: 10px;
+		background: var(--game-frame-bg);
+		border: 1px solid var(--panel-border);
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+
+	.ws-row.active {
+		border-color: var(--color-indigo);
+		background: color-mix(in srgb, var(--color-indigo) 10%, var(--game-frame-bg));
+	}
+
+	.ws-num {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--game-text-soft);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ws-expr {
+		font-size: 1.05rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ws-input {
+		width: 100%;
+		text-align: center;
+		font-family: inherit;
+		font-size: 1rem;
+		font-weight: 800;
+		color: var(--game-text-primary);
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 7px;
+		padding: 0.3rem 0.35rem;
+		outline: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ws-input:focus {
+		border-color: var(--color-indigo);
+	}
+
+	.worksheet-footer {
+		display: flex;
+		justify-content: center;
+		padding-top: 0.25rem;
+	}
+
+	.ws-submit {
+		max-width: 280px;
+	}
+
+	@media (max-width: 560px) {
+		.worksheet-table {
+			grid-template-columns: 1fr;
+		}
 	}
 
 	@media (max-width: 520px) {

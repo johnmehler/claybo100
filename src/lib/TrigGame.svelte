@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 
@@ -55,6 +55,11 @@
 	let bestStreak = $state(0);
 	let missed = $state<MissedItem[]>([]);
 
+	let worksheetQuestions = $state<Question[]>([]);
+	let worksheetSelected = $state<(string | null)[]>([]);
+	let activeRow = $state(0);
+	let lastCorrection = $state<string | null>(null);
+
 	let timeLeft = $state(60);
 	let elapsedMs = $state(0);
 	let startTimestamp = 0;
@@ -95,7 +100,13 @@
 		{ deg: 330, rad: '11π/6', sin: '−1/2', cos: '√3/2', tan: '−√3/3' }
 	];
 
-	const VALUE_POOL = ['0', '1', '−1', '1/2', '−1/2', '√2/2', '−√2/2', '√3/2', '−√3/2', '√3', '−√3', '√3/3', '−√3/3', 'undef'];
+	const SIN_COS_POOL = ['0', '1', '−1', '1/2', '−1/2', '√2/2', '−√2/2', '√3/2', '−√3/2'];
+	const TAN_POOL = ['0', '1', '−1', '√3', '−√3', '√3/3', '−√3/3', 'undef'];
+
+	function negateVal(v: string): string {
+		if (v === '0' || v === 'undef') return v;
+		return v.startsWith('−') ? v.slice(1) : `−${v}`;
+	}
 
 	function randInt(min: number, max: number) {
 		return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -126,11 +137,24 @@
 		const fn = fns[randInt(0, fns.length - 1)];
 		const angleLabel = diff === 'easy' ? `${entry.deg}°` : entry.rad;
 		const answer = entry[fn];
+
+		const smartPool: string[] = [];
+		if (fn === 'sin' || fn === 'cos') {
+			const other = fn === 'sin' ? entry.cos : entry.sin;
+			smartPool.push(negateVal(answer), other, negateVal(other));
+			smartPool.push(...shuffle(SIN_COS_POOL));
+		} else {
+			smartPool.push(negateVal(answer));
+			if (answer.includes('√3/3')) smartPool.push(answer.replace('√3/3', '√3'));
+			else if (answer.includes('√3')) smartPool.push(`${answer}/3`);
+			smartPool.push(...shuffle(TAN_POOL));
+		}
+
 		return {
 			prompt: `${fn}(${angleLabel})`,
 			sublabel: 'Unit Circle',
 			answer,
-			choices: makeChoices(answer, VALUE_POOL),
+			choices: makeChoices(answer, smartPool),
 			angleDeg: entry.deg
 		};
 	}
@@ -147,8 +171,7 @@
 				choices: makeChoices(
 					entry.rad,
 					entries.map((e) => e.rad)
-				),
-				angleDeg: entry.deg
+				)
 			};
 		}
 		return {
@@ -158,8 +181,7 @@
 			choices: makeChoices(
 				`${entry.deg}°`,
 				entries.map((e) => `${e.deg}°`)
-			),
-			angleDeg: entry.deg
+			)
 		};
 	}
 
@@ -167,20 +189,37 @@
 		const easyPool: [string, string, string[]][] = [
 			['sin²θ + cos²θ', '1', ['0', '2', 'tan²θ']],
 			['sin(θ) / cos(θ)', 'tan θ', ['cot θ', 'sec θ', '1']],
+			['cos(θ) / sin(θ)', 'cot θ', ['tan θ', 'csc θ', 'sec θ']],
 			['1 / sin(θ)', 'csc θ', ['sec θ', 'cot θ', 'cos θ']],
-			['1 / cos(θ)', 'sec θ', ['csc θ', 'cot θ', 'tan θ']]
+			['1 / cos(θ)', 'sec θ', ['csc θ', 'cot θ', 'tan θ']],
+			['1 / tan(θ)', 'cot θ', ['sec θ', 'csc θ', '−tan θ']],
+			['cos(−θ)', 'cos θ', ['−cos θ', 'sin θ', '−sin θ']],
+			['sin(−θ)', '−sin θ', ['sin θ', 'cos θ', '−cos θ']]
 		];
-		const hardPool: [string, string, string[]][] = [
+		const mediumPool: [string, string, string[]][] = [
 			...easyPool,
 			['1 + tan²θ', 'sec²θ', ['csc²θ', '1', 'cot²θ']],
+			['1 + cot²θ', 'csc²θ', ['sec²θ', 'tan²θ', '1']],
 			['sin(2θ)', '2 sin θ cos θ', ['sin²θ − cos²θ', '2 sin θ', 'cos²θ − sin²θ']],
-			['cos(−θ)', 'cos θ', ['−cos θ', 'sin θ', '−sin θ']],
-			['sin(−θ)', '−sin θ', ['sin θ', 'cos θ', '−cos θ']],
+			['cos(2θ)', 'cos²θ − sin²θ', ['2 sin θ cos θ', 'sin²θ + cos²θ', '2 cos²θ']],
+			['tan(−θ)', '−tan θ', ['tan θ', 'cot θ', '−cot θ']],
+			['sin(π/2 − θ)', 'cos θ', ['−cos θ', 'sin θ', '−sin θ']],
+			['cos(π/2 − θ)', 'sin θ', ['−sin θ', 'cos θ', '−cos θ']],
 			['arcsin(1/2)', 'π/6', ['π/3', 'π/4', 'π/2']],
 			['arccos(0)', 'π/2', ['0', 'π', 'π/4']],
 			['arctan(1)', 'π/4', ['π/6', 'π/3', '0']]
 		];
-		const pool = diff === 'easy' ? easyPool : hardPool;
+		const hardPool: [string, string, string[]][] = [
+			...mediumPool.slice(6),
+			['sin(π − θ)', 'sin θ', ['−sin θ', 'cos θ', '−cos θ']],
+			['cos(π − θ)', '−cos θ', ['cos θ', 'sin θ', '−sin θ']],
+			['tan(2θ)', '2 tan θ / (1 − tan²θ)', ['2 tan θ / (1 + tan²θ)', '2 tan θ', 'tan²θ − 1']],
+			['arcsin(−1/2)', '−π/6', ['−π/3', '5π/6', '7π/6']],
+			['arccos(−1/2)', '2π/3', ['−π/3', 'π/3', '5π/6']],
+			['arctan(√3)', 'π/3', ['π/6', 'π/4', 'π/2']],
+			['arcsin(√3/2)', 'π/3', ['π/6', 'π/4', '2π/3']]
+		];
+		const pool = diff === 'easy' ? easyPool : diff === 'medium' ? mediumPool : hardPool;
 		const [prompt, answer, dist] = pool[randInt(0, pool.length - 1)];
 		return {
 			prompt,
@@ -251,12 +290,25 @@
 		bestStreak = 0;
 		missed = [];
 		feedback = 'none';
+		lastCorrection = null;
 		isNewBest = false;
 		phase = 'playing';
 		timeLeft = SPRINT_SECONDS;
 		elapsedMs = 0;
 		loadBestRecord();
-		currentQuestion = generateQuestion(mode, difficulty);
+
+		if (format === 'fifteen') {
+			const list: Question[] = [];
+			for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+				list.push(generateQuestion(mode, difficulty, list[i - 1]?.prompt));
+			}
+			worksheetQuestions = list;
+			worksheetSelected = Array(TOTAL_QUESTIONS).fill(null);
+			activeRow = 0;
+		} else {
+			currentQuestion = generateQuestion(mode, difficulty);
+		}
+
 		startTimestamp = performance.now();
 
 		timerHandle = setInterval(() => {
@@ -271,6 +323,47 @@
 				}
 			}
 		}, 100);
+	}
+
+	function gradeWorksheet() {
+		if (phase !== 'playing' || format !== 'fifteen') return;
+		let correctCount = 0;
+		let curStreak = 0;
+		let maxStreak = 0;
+		const missedList: MissedItem[] = [];
+
+		worksheetQuestions.forEach((q, idx) => {
+			const picked = worksheetSelected[idx];
+			if (picked === q.answer) {
+				correctCount += 1;
+				curStreak += 1;
+				if (curStreak > maxStreak) maxStreak = curStreak;
+			} else {
+				curStreak = 0;
+				missedList.push({
+					question: q.prompt,
+					yourAnswer: picked ?? 'Blank',
+					correctAnswer: q.answer
+				});
+			}
+		});
+
+		solved = correctCount;
+		attempts = TOTAL_QUESTIONS;
+		streak = curStreak;
+		bestStreak = maxStreak;
+		missed = missedList;
+		finishDrill();
+	}
+
+	function selectWorksheetChoice(idx: number, choice: string) {
+		if (phase !== 'playing' || format !== 'fifteen') return;
+		worksheetSelected[idx] = choice;
+		if (idx < TOTAL_QUESTIONS - 1) {
+			activeRow = idx + 1;
+		} else {
+			activeRow = idx;
+		}
 	}
 
 	function finishDrill() {
@@ -307,14 +400,12 @@
 			solved += 1;
 			streak += 1;
 			if (streak > bestStreak) bestStreak = streak;
+			lastCorrection = null;
 			triggerFeedback('correct');
-			if (format === 'fifteen' && solved >= TOTAL_QUESTIONS) {
-				finishDrill();
-				return;
-			}
 			currentQuestion = generateQuestion(mode, difficulty, currentQuestion.prompt);
 		} else {
 			streak = 0;
+			lastCorrection = `${currentQuestion.prompt} = ${currentQuestion.answer}`;
 			triggerFeedback('wrong');
 			missed = [
 				...missed,
@@ -330,6 +421,36 @@
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (phase !== 'playing') return;
+		if (format === 'fifteen') {
+			const idx = ['1', '2', '3', '4'].indexOf(e.key);
+			const q = worksheetQuestions[activeRow];
+			if (idx !== -1 && q?.choices[idx]) {
+				e.preventDefault();
+				selectWorksheetChoice(activeRow, q.choices[idx]);
+			} else if (e.key === 'Enter') {
+				e.preventDefault();
+				if (activeRow < TOTAL_QUESTIONS - 1) {
+					activeRow += 1;
+				} else {
+					gradeWorksheet();
+				}
+			} else if (e.key === 'Tab') {
+				e.preventDefault();
+				if (e.shiftKey) {
+					activeRow = Math.max(0, activeRow - 1);
+				} else {
+					activeRow = Math.min(TOTAL_QUESTIONS - 1, activeRow + 1);
+				}
+			} else if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				activeRow = Math.min(TOTAL_QUESTIONS - 1, activeRow + 1);
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				activeRow = Math.max(0, activeRow - 1);
+			}
+			return;
+		}
+
 		const idx = ['1', '2', '3', '4'].indexOf(e.key);
 		if (idx !== -1 && currentQuestion.choices[idx]) {
 			e.preventDefault();
@@ -351,6 +472,9 @@
 	}
 
 	const accuracy = $derived(attempts > 0 ? Math.round((solved / attempts) * 100) : 100);
+	const ratePerMin = $derived(
+		elapsedMs > 500 ? Math.round((solved / (elapsedMs / 60000)) * 10) / 10 : 0
+	);
 	const pointPos = $derived.by(() => {
 		const deg = currentQuestion.angleDeg;
 		if (deg === undefined) return null;
@@ -363,7 +487,7 @@
 
 	$effect(() => {
 		const _id = gameId;
-		startDrill();
+		untrack(() => startDrill());
 	});
 
 	$effect(() => {
@@ -389,7 +513,8 @@
 	<ul>
 		<li><strong>Pick a topic:</strong> Unit Circle, Radians, Identities, or Mixed.</li>
 		<li><strong>Visual guide:</strong> Toggle the live Unit Circle diagram on or off for extra challenge.</li>
-		<li><strong>Answer quickly:</strong> Click an option or press keys <strong>1–4</strong>.</li>
+		<li><strong>60s Sprint:</strong> Click an option or press keys <strong>1–4</strong> to answer as many as you can in 60s.</li>
+		<li><strong>Worksheet (15):</strong> All 15 questions appear in a table. Press <strong>1–4</strong> or click to answer, use <strong>Tab</strong> or <strong>Enter</strong> to advance, and press <strong>Enter</strong> on question #15 to submit and grade.</li>
 	</ul>
 </Instructions>
 
@@ -441,7 +566,7 @@
 						startDrill();
 					}}
 				>
-					15 Questions
+					Worksheet (15)
 				</button>
 			</div>
 
@@ -471,8 +596,16 @@
 			</span>
 		</div>
 		<div class="hud-card">
-			<span class="hud-label">SOLVED</span>
-			<span class="hud-value">{format === 'fifteen' ? `${solved} / ${TOTAL_QUESTIONS}` : solved}</span>
+			<span class="hud-label">{format === 'fifteen' && phase === 'playing' ? 'ANSWERED' : 'SOLVED'}</span>
+			<span class="hud-value">
+				{#if format === 'fifteen' && phase === 'playing'}
+					{worksheetSelected.filter((c) => c !== null).length} / {TOTAL_QUESTIONS}
+				{:else if format === 'fifteen'}
+					{solved} / {TOTAL_QUESTIONS}
+				{:else}
+					{solved}
+				{/if}
+			</span>
 		</div>
 		<div class="hud-card">
 			<span class="hud-label">STREAK</span>
@@ -491,36 +624,85 @@
 	</div>
 
 	{#if phase === 'playing'}
-		<div class="stage-card" class:flash-correct={feedback === 'correct'} class:flash-wrong={feedback === 'wrong'}>
-			<div class="stage-top">
-				<span class="topic-tag">{currentQuestion.sublabel}</span>
-				<button type="button" class="toggle-circle-btn" onclick={() => (showCircle = !showCircle)}>
-					{showCircle ? 'Hide Circle' : 'Show Circle'}
-				</button>
-			</div>
-
-			<div class="prompt-row">
-				{#if showCircle && pointPos}
-					<svg viewBox="0 0 120 120" class="unit-svg" aria-label="Unit circle diagram">
-						<line x1="8" y1="60" x2="112" y2="60" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
-						<line x1="60" y1="8" x2="60" y2="112" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
-						<circle cx="60" cy="60" r="44" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" />
-						<line x1="60" y1="60" x2={pointPos.x} y2={pointPos.y} stroke="#ff6e61" stroke-width="2" />
-						<circle cx={pointPos.x} cy={pointPos.y} r="4.5" fill="#ff6e61" />
-					</svg>
-				{/if}
-				<div class="prompt-text">{currentQuestion.prompt}</div>
-			</div>
-
-			<div class="choices-grid">
-				{#each currentQuestion.choices as choice, i}
-					<button type="button" class="choice-btn" onclick={() => selectChoice(choice)}>
-						<span class="choice-key">{i + 1}</span>
-						<span class="choice-val">{choice}</span>
+		{#if format === 'sprint'}
+			<div class="stage-card" class:flash-correct={feedback === 'correct'} class:flash-wrong={feedback === 'wrong'}>
+				<div class="stage-top">
+					<span class="topic-tag">{currentQuestion.sublabel}</span>
+					<button type="button" class="toggle-circle-btn" onclick={() => (showCircle = !showCircle)}>
+						{showCircle ? 'Hide Circle' : 'Show Circle'}
 					</button>
-				{/each}
+				</div>
+
+				<div class="prompt-row">
+					{#if showCircle && pointPos}
+						<svg viewBox="0 0 120 120" class="unit-svg" aria-label="Unit circle diagram">
+							<line x1="8" y1="60" x2="112" y2="60" class="svg-axis" stroke-width="1" />
+							<line x1="60" y1="8" x2="60" y2="112" class="svg-axis" stroke-width="1" />
+							<circle cx="60" cy="60" r="44" fill="none" class="svg-ring" stroke-width="1.5" />
+							<line x1="60" y1="60" x2={pointPos.x} y2={pointPos.y} class="svg-ray" stroke-width="2" />
+							<circle cx={pointPos.x} cy={pointPos.y} r="4.5" class="svg-dot" />
+						</svg>
+					{/if}
+					<div class="prompt-text">{currentQuestion.prompt}</div>
+				</div>
+
+				{#if lastCorrection}
+					<div class="correction-note" role="status">Correct answer: <strong>{lastCorrection}</strong></div>
+				{/if}
+
+				<div class="choices-grid">
+					{#each currentQuestion.choices as choice, i}
+						<button type="button" class="choice-btn" onclick={() => selectChoice(choice)}>
+							<span class="choice-key">{i + 1}</span>
+							<span class="choice-val">{choice}</span>
+						</button>
+					{/each}
+				</div>
 			</div>
-		</div>
+		{:else}
+			<div class="worksheet-card">
+				<div class="worksheet-hint">
+					<span>Keys <strong>1–4</strong> answer &bull; <strong>Tab</strong> / <strong>Enter</strong> advance</span>
+					<span><strong>Enter</strong> on #{TOTAL_QUESTIONS} grades</span>
+				</div>
+				<div class="worksheet-table" role="grid" aria-label="15-question trigonometry worksheet">
+					{#each worksheetQuestions as q, idx}
+						<div
+							class="ws-row"
+							class:active={activeRow === idx}
+							role="row"
+							tabindex="-1"
+							onclick={() => (activeRow = idx)}
+							onkeydown={() => {}}
+						>
+							<span class="ws-num">{idx + 1}.</span>
+							<span class="ws-prompt">{q.prompt}</span>
+							<div class="ws-choices">
+								{#each q.choices as choice, cIdx}
+									<button
+										type="button"
+										class="ws-choice"
+										class:selected={worksheetSelected[idx] === choice}
+										onclick={(e) => {
+											e.stopPropagation();
+											selectWorksheetChoice(idx, choice);
+										}}
+									>
+										<span class="ws-ckey">{cIdx + 1}</span>
+										<span>{choice}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+				<div class="worksheet-footer">
+					<button type="button" class="play-again-btn" onclick={gradeWorksheet}>
+						Submit &amp; Grade Worksheet
+					</button>
+				</div>
+			</div>
+		{/if}
 	{:else}
 		<div class="results-card" in:fade={{ duration: 200 }}>
 			<div class="results-header">
@@ -540,8 +722,8 @@
 					<span class="res-val">{accuracy}%</span>
 				</div>
 				<div class="res-stat">
-					<span class="res-label">Best Streak</span>
-					<span class="res-val">{bestStreak}</span>
+					<span class="res-label">Per Min</span>
+					<span class="res-val">{ratePerMin}</span>
 				</div>
 				<div class="res-stat">
 					<span class="res-label">Time</span>
@@ -553,7 +735,7 @@
 				<div class="missed-box">
 					<h4>Review Missed ({missed.length})</h4>
 					<div class="missed-list">
-						{#each missed.slice(0, 8) as item}
+						{#each missed as item}
 							<div class="missed-item">
 								<span>{item.question}</span>
 								<span class="missed-wrong">You: {item.yourAnswer}</span>
@@ -638,7 +820,7 @@
 
 	.pill-group {
 		display: inline-flex;
-		background: color-mix(in srgb, var(--panel-bg) 60%, black 15%);
+		background: var(--bg-raised, var(--panel-bg));
 		border: 1px solid var(--panel-border);
 		border-radius: 10px;
 		padding: 0.2rem;
@@ -744,7 +926,7 @@
 	}
 
 	.toggle-circle-btn {
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--bg-raised, transparent);
 		border: 1px solid var(--panel-border);
 		color: var(--game-text-muted);
 		font-size: 0.76rem;
@@ -773,6 +955,30 @@
 		flex-shrink: 0;
 	}
 
+	.svg-axis {
+		stroke: var(--hairline-strong);
+	}
+
+	.svg-ring {
+		stroke: var(--game-text-soft);
+	}
+
+	.svg-ray {
+		stroke: var(--color-bittersweet);
+	}
+
+	.svg-dot {
+		fill: var(--color-bittersweet);
+	}
+
+	.correction-note {
+		font-size: 0.85rem;
+		color: var(--color-bittersweet);
+		background: color-mix(in srgb, var(--color-bittersweet) 10%, transparent);
+		padding: 0.3rem 0.75rem;
+		border-radius: 8px;
+	}
+
 	.prompt-text {
 		font-size: clamp(1.6rem, 3.8vmin, 2.5rem);
 		font-weight: 900;
@@ -794,7 +1000,7 @@
 		padding: 0.9rem 1rem;
 		border-radius: 12px;
 		border: 1px solid var(--panel-border);
-		background: color-mix(in srgb, var(--panel-bg) 85%, white 5%);
+		background: var(--bg-raised, var(--panel-bg));
 		color: var(--game-text-primary);
 		font-size: 1.05rem;
 		font-weight: 800;
@@ -817,7 +1023,8 @@
 		height: 1.65rem;
 		border-radius: 6px;
 		font-size: 0.78rem;
-		background: rgba(255, 255, 255, 0.08);
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
 		color: var(--game-text-soft);
 		flex-shrink: 0;
 	}
@@ -850,8 +1057,8 @@
 		font-weight: 900;
 		padding: 0.3rem 0.7rem;
 		border-radius: 999px;
-		background: rgba(105, 175, 75, 0.2);
-		color: #8ee06d;
+		background: color-mix(in srgb, var(--color-apple) 18%, transparent);
+		color: var(--color-apple);
 	}
 
 	.results-grid {
@@ -861,7 +1068,8 @@
 	}
 
 	.res-stat {
-		background: rgba(255, 255, 255, 0.04);
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
 		border-radius: 12px;
 		padding: 0.75rem;
 		display: flex;
@@ -900,16 +1108,125 @@
 		font-size: 0.84rem;
 		padding: 0.45rem 0.7rem;
 		border-radius: 8px;
-		background: rgba(255, 255, 255, 0.04);
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
 	}
 
 	.missed-wrong {
-		color: #ff6e61;
+		color: var(--color-bittersweet);
 	}
 
 	.missed-right {
-		color: #69af4b;
+		color: var(--color-apple);
 		font-weight: 700;
+	}
+
+	.worksheet-card {
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 20px;
+		padding: 1.15rem 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.worksheet-hint {
+		display: flex;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		font-size: 0.78rem;
+		color: var(--game-text-muted);
+	}
+
+	.worksheet-table {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.ws-row {
+		display: grid;
+		grid-template-columns: 2rem minmax(130px, 1fr) 2fr;
+		align-items: center;
+		gap: 0.65rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 12px;
+		background: var(--bg-raised, var(--panel-bg));
+		border: 1px solid var(--panel-border);
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+
+	.ws-row.active {
+		border-color: var(--color-bittersweet);
+		background: color-mix(in srgb, var(--color-bittersweet) 8%, var(--panel-bg));
+	}
+
+	.ws-num {
+		font-size: 0.8rem;
+		font-weight: 800;
+		color: var(--game-text-soft);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ws-prompt {
+		font-size: 1rem;
+		font-weight: 800;
+	}
+
+	.ws-choices {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.35rem;
+	}
+
+	.ws-choice {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.35rem 0.5rem;
+		border-radius: 8px;
+		border: 1px solid var(--panel-border);
+		background: var(--panel-bg);
+		color: var(--game-text-primary);
+		font-size: 0.82rem;
+		font-weight: 700;
+		cursor: pointer;
+		text-align: left;
+		transition: border-color 0.12s ease, background 0.12s ease;
+	}
+
+	.ws-choice:hover {
+		border-color: var(--color-bittersweet);
+	}
+
+	.ws-choice.selected {
+		background: var(--color-bittersweet);
+		border-color: var(--color-bittersweet);
+		color: var(--game-text-on-accent);
+	}
+
+	.ws-ckey {
+		font-size: 0.68rem;
+		opacity: 0.7;
+		flex-shrink: 0;
+	}
+
+	.worksheet-footer {
+		display: flex;
+		justify-content: center;
+		padding-top: 0.25rem;
+	}
+
+	@media (max-width: 640px) {
+		.ws-row {
+			grid-template-columns: 1.8rem 1fr;
+		}
+		.ws-choices {
+			grid-column: 1 / -1;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 
 	.results-actions {
