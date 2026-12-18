@@ -2,6 +2,8 @@
 	import { onMount } from "svelte";
 	import { fade, scale } from "svelte/transition";
 	import Instructions from "./Instructions.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 
 	let { registerActions = (actions: any) => {}, onBack = () => {} } =
 		$props();
@@ -663,11 +665,27 @@
 		return (value * 100).toFixed(1) + "%";
 	}
 
+	function getShareText() {
+		const totalProfit = cash - INITIAL_CASH;
+		const strip = history
+			.map((h) => (h.profit > 0 ? "🟩" : h.profit < 0 ? "🟥" : "🟨"))
+			.join("");
+		return formatShareCard({
+			gameId: "apexindustries",
+			header: `🏭 Apex Industries — #${playerRank} Finish${playerRank === 1 ? " 🏆" : ""}`,
+			lines: [
+				`Profit: $${formatMoney(totalProfit)} • Share: ${formatPercent(marketShare)} • Rep: ${reputation.toFixed(2)}`,
+				strip || "🏭🏭🏭🏭🏭🏭"
+			]
+		});
+	}
+
 	onMount(() => {
 		registerActions({
 			restart: resetGame,
 			newShuffle: resetGame,
 			help: () => instructions?.open(),
+			share: () => (gameOver ? getShareText() : ""),
 		});
 	});
 </script>
@@ -1017,7 +1035,18 @@
 				</div>
 			</div>
 		</div>
-		<button class="btn restart-btn" onclick={resetGame}>Play Again</button>
+		<div class="gameover-actions">
+			<ShareButton
+				getText={getShareText}
+				title="Apex Industries | onlinemath.games"
+				gameId="apexindustries"
+				variant="primary"
+				label="Share Result"
+				copiedLabel="Copied!"
+				sharedLabel="Shared!"
+			/>
+			<button class="btn restart-btn" onclick={resetGame}>Play Again</button>
+		</div>
 	</div>
 {:else if activeTab === "market"}
 		<div class="tab-panel">
@@ -2244,5 +2273,14 @@
 		.input-group-wide {
 			grid-column: span 1;
 		}
+	}
+
+	.gameover-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		justify-content: center;
+		align-items: center;
+		margin-top: 1rem;
 	}
 </style>

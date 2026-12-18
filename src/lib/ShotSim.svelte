@@ -3,6 +3,8 @@
 	import { onDestroy } from "svelte";
 	import Instructions from "./Instructions.svelte";
 	import InGameMenu from "./InGameMenu.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
@@ -580,10 +582,23 @@
 		}
 	}
 
+	function getShareText() {
+		const stageLabel =
+			freeplayStage > 0
+				? `Freeplay #${freeplayStage}`
+				: `Level ${levelIndex + 1}/${LEVELS.length}: ${level.name}`;
+		return formatShareCard({
+			gameId: "shotsim",
+			header: `🎯 ShotSim — Score: ${score}`,
+			lines: [`${stageLabel}`, "🏀🎯🔥"]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
 			restart,
+			share: () => (score > 0 ? getShareText() : ""),
 		});
 	});
 
@@ -1034,6 +1049,17 @@
 			<button class="shoot-btn" onclick={shoot} disabled={isShooting}
 				>SHOOT</button
 			>
+			{#if score > 0}
+				<ShareButton
+					getText={getShareText}
+					title="ShotSim | onlinemath.games"
+					gameId="shotsim"
+					variant="compact"
+					label="SHARE"
+					copiedLabel="COPIED!"
+					sharedLabel="SHARED!"
+				/>
+			{/if}
 		</div>
 	</div>
 </div>

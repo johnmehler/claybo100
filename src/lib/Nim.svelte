@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatShareCard } from './share';
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
 
@@ -38,9 +40,19 @@
 		}
 	}
 
+	function getShareText() {
+		const modeLabel = gameMode === 'ai' ? 'vs AI' : '2P';
+		return formatShareCard({
+			gameId: 'nim',
+			header: `🪨 Nim (${modeLabel}) — ${winner} WINS! 🏆`,
+			lines: ['⚪⚪⚪ | ⚪⚪⚪⚪⚪ | ⚪⚪⚪⚪⚪⚪⚪']
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (winner ? getShareText() : '')
 		});
 	});
 
@@ -160,6 +172,15 @@
 
 	<div class="bottom-bar">
 		{#if winner}
+			<ShareButton
+				getText={getShareText}
+				title="Nim | onlinemath.games"
+				gameId="nim"
+				variant="primary"
+				label="SHARE RESULT"
+				copiedLabel="COPIED!"
+				sharedLabel="SHARED!"
+			/>
 			<button class="action-btn restart" onclick={reset} in:fade>
 				NEW GAME
 			</button>

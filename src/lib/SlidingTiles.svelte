@@ -5,6 +5,7 @@
 	import Instructions from './Instructions.svelte';
 	import InGameMenu from './InGameMenu.svelte';
 	import GameOverMenu from './GameOverMenu.svelte';
+	import { formatEmojiMeter, formatShareCard } from './share';
 
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
@@ -277,10 +278,25 @@
 
 	initGame();
 
+	function getShareText() {
+		const modeLabel = mode === 'serpentine' ? 'Serpentine' : '15-Puzzle';
+		const optLen = optimalPath?.length;
+		const ratio = optLen ? Math.min(1, optLen / Math.max(1, moves)) : moves < 80 ? 1 : moves <= 90 ? 0.8 : 0.6;
+		return formatShareCard({
+			gameId: 'sliding-tiles',
+			header: `🧩 Sliding Tiles (${modeLabel})`,
+			lines: [
+				`${moves} moves${optLen ? ` (optimal ${optLen})` : ''} • ${currentRating} 🏆`,
+				formatEmojiMeter(ratio, 5, '🟩', '⬜')
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			newShuffle: () => initGame(true),
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (isWon ? getShareText() : '')
 		});
 
 		const handleKeyDown = (e: KeyboardEvent) => {
@@ -418,7 +434,15 @@
 				</div>
 			</div>
 		{:else if isWon}
-			<GameOverMenu onPlayAgain={initGame} onMenu={onBack} onShowOptimal={optimalPath ? enterSolutionMode : undefined} delay={800} />
+			<GameOverMenu
+				onPlayAgain={initGame}
+				onMenu={onBack}
+				onShowOptimal={optimalPath ? enterSolutionMode : undefined}
+				shareText={getShareText}
+				shareTitle="Sliding Tiles | onlinemath.games"
+				gameId="sliding-tiles"
+				delay={800}
+			/>
 		{/if}
 	</div>
 </div>

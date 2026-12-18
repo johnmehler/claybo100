@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Instructions from "./Instructions.svelte";
 	import InGameMenu from "./InGameMenu.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatEmojiMeter, formatShareCard } from "./share";
 	import { fade } from "svelte/transition";
 	import { onMount } from "svelte";
 
@@ -306,9 +308,30 @@
 		return () => cancelAnimationFrame(rafId);
 	});
 
+	function getShareText() {
+		const simDays = Math.floor(days / 60);
+		const savedRatio = POPULATION_SIZE > 0 ? stats.s / POPULATION_SIZE : 0;
+		const savedPct = Math.round(savedRatio * 100);
+		const outcome =
+			budget <= 0
+				? "Economic Collapse 💥"
+				: stats.s >= POPULATION_SIZE * 0.5
+					? "Outbreak Contained! 🏆"
+					: "Herd Immunity Achieved 🛡️";
+		return formatShareCard({
+			gameId: "epidemicsim",
+			header: `🦠 Pandemic — ${outcome}`,
+			lines: [
+				`${simDays} days • Uninfected: ${stats.s}/${POPULATION_SIZE} (${savedPct}%)`,
+				formatEmojiMeter(savedRatio, 5, "🟩", "🟥")
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
+			share: () => (isGameOver ? getShareText() : ""),
 		});
 	});
 </script>
@@ -442,9 +465,20 @@
 								Simulation Duration: {Math.floor(days / 60)} Days
 								| Uninfected: {stats.s} / {POPULATION_SIZE}
 							</p>
-							<button class="action-btn" onclick={initSim}
-								>RESET CHALLENGE</button
-							>
+							<div class="overlay-actions">
+								<ShareButton
+									getText={getShareText}
+									title="Pandemic | onlinemath.games"
+									gameId="epidemicsim"
+									variant="primary"
+									label="SHARE RESULT"
+									copiedLabel="COPIED!"
+									sharedLabel="SHARED!"
+								/>
+								<button class="action-btn" onclick={initSim}
+									>RESET CHALLENGE</button
+								>
+							</div>
 						</div>
 					</div>
 				{/if}
@@ -1042,5 +1076,14 @@
 
 	.action-btn:active {
 		transform: translateY(0);
+	}
+
+	.overlay-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		justify-content: center;
+		align-items: center;
+		margin-top: 1rem;
 	}
 </style>

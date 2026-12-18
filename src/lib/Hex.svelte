@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatShareCard } from './share';
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
 	const SIZE = 11;
@@ -162,9 +164,27 @@
 		isThinking = false;
 	}
 
+	function getShareText() {
+		const modeLabel = opponentMode === 'ai' ? 'vs AI' : '2P';
+		const stones = board.filter((c) => c !== 0).length;
+		const who =
+			winner === 1
+				? opponentMode === 'ai' ? 'You (Red) won! 🏆' : 'Red won! 🏆'
+				: opponentMode === 'ai' ? 'AI (Blue) won' : 'Blue won! 🏆';
+		return formatShareCard({
+			gameId: 'hex',
+			header: `⬡ Hex (${SIZE}×${SIZE} ${modeLabel})`,
+			lines: [
+				`${who} (${stones} stones played)`,
+				winner === 1 ? '🔴🔴🔴🔴🔴' : '🔵🔵🔵🔵🔵'
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (winner !== 0 ? getShareText() : '')
 		});
 	});
 
@@ -242,6 +262,15 @@
 
 	<div class="bottom-bar">
 		{#if winner !== 0}
+			<ShareButton
+				getText={getShareText}
+				title="Hex | onlinemath.games"
+				gameId="hex"
+				variant="primary"
+				label="SHARE RESULT"
+				copiedLabel="COPIED!"
+				sharedLabel="SHARED!"
+			/>
 			<button class="action-btn restart" onclick={reset} in:fade>
 				NEW GAME
 			</button>

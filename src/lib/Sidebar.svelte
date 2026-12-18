@@ -1,12 +1,42 @@
 <script lang="ts">
 	import { getGamesByCategory } from './games';
+	import { formatGameLinkShare, shareContent } from './share';
 	import { fade, fly } from 'svelte/transition';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 
 	let { 
-		activeGameActions = { restart: null, help: null }
+		activeGameActions = { restart: null, help: null },
+		currentGame = null
+	}: {
+		activeGameActions?: {
+			restart?: (() => void) | null;
+			newShuffle?: (() => void) | null;
+			help?: (() => void) | null;
+			share?: (() => string) | null;
+		};
+		currentGame?: { id: string; label: string; description?: string } | null;
 	} = $props();
+
+	let shareStatus = $state<'idle' | 'copied' | 'shared'>('idle');
+	let shareResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+	async function handleSidebarShare() {
+		if (!currentGame) return;
+		const text = activeGameActions.share?.() || formatGameLinkShare(currentGame);
+		const outcome = await shareContent({
+			title: `${currentGame.label} | onlinemath.games`,
+			text,
+			gameId: currentGame.id
+		});
+		if (outcome === 'copied' || outcome === 'shared') {
+			shareStatus = outcome;
+			if (shareResetTimer) clearTimeout(shareResetTimer);
+			shareResetTimer = setTimeout(() => {
+				shareStatus = 'idle';
+			}, 2200);
+		}
+	}
 
 	let isSidebarCollapsed = $state(true);
 	let isMobile = $state(false);
@@ -67,7 +97,7 @@
 	</div>
 
 	<nav class="sidebar-nav">
-		{#if activeGameActions.help || activeGameActions.restart}
+		{#if activeGameActions.help || activeGameActions.restart || currentGame}
 			<div class="nav-section controls-section" in:fade={{ duration: 150 }}>
 				<p class="controls-label">Game controls</p>
 				<div class="nav-list">
@@ -81,6 +111,20 @@
 						<button class="nav-button control-btn restart" onclick={() => { activeGameActions.restart?.(); handleGameSelect(); }}>
 							<div class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Restart Icon"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></div>
 							<span class="nav-label-text">Restart game</span>
+						</button>
+					{/if}
+					{#if currentGame}
+						<button class="nav-button control-btn share" class:is-done={shareStatus !== 'idle'} onclick={handleSidebarShare}>
+							<div class="nav-icon">
+								{#if shareStatus !== 'idle'}
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Copied Icon"><polyline points="20 6 9 17 4 12"/></svg>
+								{:else}
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" role="img" aria-label="Share Icon"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+								{/if}
+							</div>
+							<span class="nav-label-text">
+								{shareStatus === 'copied' ? 'Link copied!' : shareStatus === 'shared' ? 'Shared!' : 'Share game'}
+							</span>
 						</button>
 					{/if}
 				</div>
@@ -336,6 +380,14 @@
 
 	.control-btn.restart {
 		color: var(--accent);
+	}
+
+	.control-btn.share {
+		color: var(--text-primary);
+	}
+
+	.control-btn.share.is-done {
+		color: var(--color-apple);
 	}
 
 	.nav-icon {

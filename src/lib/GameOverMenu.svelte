@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
+	import ShareButton from './ShareButton.svelte';
 	let { 
 		onPlayAgain, 
 		onMenu, 
 		onShowOptimal,
+		shareText,
+		shareTitle,
+		gameId,
 		delay = 800,
 		playAgainText = "PLAY AGAIN",
 		menuText = "MAIN MENU"
@@ -11,13 +15,35 @@
 		onPlayAgain: () => void;
 		onMenu: () => void;
 		onShowOptimal?: () => void;
+		shareText?: string | (() => string);
+		shareTitle?: string;
+		gameId?: string;
 		delay?: number;
 		playAgainText?: string;
 		menuText?: string;
 	}>();
+
+	const resolvedShareGetter = $derived(
+		typeof shareText === 'function'
+			? shareText
+			: typeof shareText === 'string' && shareText.trim()
+				? () => shareText
+				: undefined
+	);
 </script>
 
 <div class="end-actions" in:fade={{ delay, duration: 300 }}>
+	{#if resolvedShareGetter}
+		<ShareButton
+			getText={resolvedShareGetter}
+			title={shareTitle}
+			{gameId}
+			variant="game-over"
+			label="SHARE"
+			copiedLabel="COPIED!"
+			sharedLabel="SHARED!"
+		/>
+	{/if}
 	<button class="action-btn" onclick={onPlayAgain}>{playAgainText}</button>
 	{#if onShowOptimal}
 		<button class="action-btn secondary" onclick={onShowOptimal}>SHOW OPTIMAL</button>
@@ -28,6 +54,7 @@
 <style>
 	.end-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 2vmin;
 		justify-content: center;
 		position: relative;

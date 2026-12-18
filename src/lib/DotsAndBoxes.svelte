@@ -2,6 +2,8 @@
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 	import InGameMenu from './InGameMenu.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatShareCard } from './share';
 
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
@@ -27,9 +29,28 @@
 		lastAiMove = null;
 	}
 
+	function getShareText() {
+		const modeLabel = mode === 'vs_ai' ? 'vs AI' : '2P';
+		const outcome =
+			scores[1] > scores[2]
+				? mode === 'vs_ai' ? 'Won!' : 'P1 Won!'
+				: scores[2] > scores[1]
+					? mode === 'vs_ai' ? 'AI Won' : 'P2 Won!'
+					: 'Tie Game!';
+		const gridLines = boxes.map((row) =>
+			row.map((cell) => (cell === 1 ? '🟥' : cell === 2 ? '🟩' : '⬜')).join('')
+		);
+		return formatShareCard({
+			gameId: 'dotsandboxes',
+			header: `🔲 Dots & Boxes (${SIZE}×${SIZE} ${modeLabel}) — ${outcome}`,
+			lines: [`Score: ${scores[1]}–${scores[2]}`, ...gridLines]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (gameOver ? getShareText() : '')
 		});
 	});
 
@@ -253,9 +274,20 @@
 							<span style="color: {scores[1] > scores[2] ? 'var(--color-bittersweet)' : (scores[2] > scores[1] ? 'var(--color-apple)' : 'white')}">
 								{scores[1] > scores[2] ? 'YOU WIN!' : (scores[2] > scores[1] ? 'AI WINS!' : 'TIE GAME!')}
 							</span>
-							<button class="play-again-btn" onclick={reset}>
-								PLAY AGAIN
-							</button>
+							<div class="game-over-actions">
+								<ShareButton
+									getText={getShareText}
+									title="Dots & Boxes | onlinemath.games"
+									gameId="dotsandboxes"
+									variant="compact"
+									label="SHARE"
+									copiedLabel="COPIED!"
+									sharedLabel="SHARED!"
+								/>
+								<button class="play-again-btn" onclick={reset}>
+									PLAY AGAIN
+								</button>
+							</div>
 						</div>
 					{:else}
 						<span style="color: {currentTurn === 1 ? 'var(--color-bittersweet)' : 'var(--color-apple)'}">
@@ -377,6 +409,14 @@
 	.p2 .val { color: var(--color-apple); }
 	.status-msg { font-size: 5vmin; font-weight: 900; letter-spacing: 1px; }
 	.game-over-container { display: flex; flex-direction: column; align-items: center; gap: 1vmin; }
+	.game-over-actions {
+		display: flex;
+		gap: 1vmin;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+	}
+
 	.play-again-btn { 
 		background: var(--color-bittersweet); 
 		color: black; 

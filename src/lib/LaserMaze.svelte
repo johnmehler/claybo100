@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { fade, scale } from "svelte/transition";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 
 	interface Props {
 		registerActions: (actions: {
 			restart: () => void;
 			newShuffle: () => void;
+			share?: () => string;
 		}) => void;
 	}
 
@@ -416,10 +419,23 @@
 		else selectedReflector = { type, rotation };
 	}
 
+	function getShareText() {
+		const levelLabel =
+			currentLevel === "procedural"
+				? "Procedural"
+				: `Level ${(currentLevel as number) + 1}`;
+		return formatShareCard({
+			gameId: "lasermaze",
+			header: `🔦 Laser Maze — ${levelLabel} Solved! 🎯`,
+			lines: ["All targets hit!", "🟥🪞🟩🪞🎯"]
+		});
+	}
+
 	onMount(() => {
 		loadLevel(0);
 		registerActions({
 			restart: () => loadLevel(currentLevel),
+			share: () => (isWon ? getShareText() : ""),
 			newShuffle: () => {
 				if (currentLevel === "procedural") {
 					loadLevel("procedural");
@@ -598,7 +614,18 @@
 		<div class="win-overlay" in:fade>
 			<div class="win-content" in:scale>
 				<h2>All Targets Hit!</h2>
-				<button onclick={nextLevel}>Next Level</button>
+				<div class="win-actions">
+					<ShareButton
+						getText={getShareText}
+						title="Laser Maze | onlinemath.games"
+						gameId="lasermaze"
+						variant="primary"
+						label="Share Result"
+						copiedLabel="Copied!"
+						sharedLabel="Shared!"
+					/>
+					<button onclick={nextLevel}>Next Level</button>
+				</div>
 			</div>
 		</div>
 	{/if}
@@ -1281,5 +1308,13 @@
 	.win-content button:hover {
 		transform: translateY(-3px);
 		box-shadow: 0 10px 30px rgba(255, 110, 97, 0.5);
+	}
+
+	.win-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		justify-content: center;
+		align-items: center;
 	}
 </style>

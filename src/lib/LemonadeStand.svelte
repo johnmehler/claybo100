@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from "svelte";
 	import { fade, fly, scale } from "svelte/transition";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 
 	let { registerActions = (actions: any) => {}, onBack = () => {} } =
 		$props();
@@ -804,11 +806,29 @@
 		return { title: "Needs Practice", badge: "chart" };
 	}
 
+	function getShareText() {
+		const totalProfit = +(money - INITIAL_MONEY).toFixed(2);
+		const rank = getBusinessRank(totalProfit);
+		const sign = totalProfit >= 0 ? "+" : "-";
+		const strip = dailyHistory
+			.map((d) => (d.profit > 0 ? "🟩" : d.profit < 0 ? "🟥" : "🟨"))
+			.join("");
+		return formatShareCard({
+			gameId: "lemonadestand",
+			header: `🍋 Lemonade Stand — ${rank.title}`,
+			lines: [
+				`Net Profit: ${sign}$${Math.abs(totalProfit).toFixed(2)} • Cash: $${money.toFixed(2)}`,
+				strip || "🍋🍋🍋🍋🍋🍋🍋"
+			]
+		});
+	}
+
 	onMount(() => {
 		currentWeather = generateWeather();
 		tomorrowWeather = generateWeather();
 		registerActions({
 			newShuffle: resetGame,
+			share: () => (phase === "gameover" ? getShareText() : ""),
 		});
 	});
 
@@ -1925,9 +1945,20 @@
 					{/each}
 				</div>
 			</div>
-			<button type="button" class="btn restart-btn" onclick={resetGame}
-				>Play Again</button
-			>
+			<div class="gameover-actions">
+				<ShareButton
+					getText={getShareText}
+					title="Lemonade Stand | onlinemath.games"
+					gameId="lemonadestand"
+					variant="primary"
+					label="Share Result"
+					copiedLabel="Copied!"
+					sharedLabel="Shared!"
+				/>
+				<button type="button" class="btn restart-btn" onclick={resetGame}
+					>Play Again</button
+				>
+			</div>
 		</div>
 	{/if}
 
@@ -3154,5 +3185,14 @@
 			flex-direction: row;
 			justify-content: space-between;
 		}
+	}
+
+	.gameover-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		justify-content: center;
+		align-items: center;
+		margin-top: 1rem;
 	}
 </style>

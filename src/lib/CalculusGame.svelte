@@ -2,6 +2,8 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatEmojiMeter, formatShareCard } from './share';
 
 	type CalcMode = 'derivatives' | 'integrals' | 'limits' | 'mixed';
 	type Difficulty = 'easy' | 'medium' | 'hard';
@@ -30,6 +32,7 @@
 			restart?: (() => void) | null;
 			newShuffle?: (() => void) | null;
 			help?: (() => void) | null;
+			share?: (() => string) | null;
 		}) => void;
 		gameId?: string;
 	}>();
@@ -620,14 +623,28 @@
 		untrack(() => startDrill());
 	});
 
+	function getShareText() {
+		const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
+		const diffLabel = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+		return formatShareCard({
+			gameId: gameId || 'calculus',
+			header: `∫ Calculus: ${modeLabel} (${diffLabel})`,
+			lines: [
+				`${solved} solved • ${accuracy}% accuracy • ${ratePerMin}/min`,
+				`⏱️ ${formatTime(elapsedMs)} • ${formatEmojiMeter(accuracy / 100, 5)}`
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions?.({
 			restart: startDrill,
 			newShuffle: startDrill,
-			help: () => instructions?.open()
+			help: () => instructions?.open(),
+			share: () => (phase === 'done' ? getShareText() : '')
 		});
 		return () => {
-			registerActions?.({ restart: null, newShuffle: null, help: null });
+			registerActions?.({ restart: null, newShuffle: null, help: null, share: null });
 		};
 	});
 
@@ -859,6 +876,15 @@
 			{/if}
 
 			<div class="results-actions">
+				<ShareButton
+					getText={getShareText}
+					title="Calculus | onlinemath.games"
+					gameId={gameId || 'calculus'}
+					variant="primary"
+					label="Share Result"
+					copiedLabel="Copied!"
+					sharedLabel="Shared!"
+				/>
 				<button type="button" class="play-again-btn" onclick={startDrill}>Play Again</button>
 				{#if onBack}
 					<button type="button" class="back-menu-btn" onclick={onBack}>All Games</button>

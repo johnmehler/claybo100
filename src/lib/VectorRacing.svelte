@@ -2,6 +2,7 @@
 	import { fade } from "svelte/transition";
 	import Instructions from "./Instructions.svelte";
 	import GameOverMenu from "./GameOverMenu.svelte";
+	import { formatEmojiMeter, formatShareCard } from "./share";
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
 		registerActions: any;
@@ -855,9 +856,39 @@
 		return () => window.removeEventListener("resize", handleResize);
 	});
 
+	function getShareText() {
+		const winner = activePlayers.find((p) => p.gameWon);
+		const trackLabel = trackType === "random" ? "Random" : "Standard";
+		const modeLabel = gameMode === "cpu" ? "vs CPU" : gameMode === "hotseat" ? "Hotseat" : "Puzzle";
+		if (winner) {
+			const opt = winner.optimalMoves;
+			const ratio = opt ? Math.min(1, opt / Math.max(1, winner.turn)) : 0.8;
+			const who = gameMode === "puzzle" ? "Finished" : winner === players[0] ? "Player 1 won" : gameMode === "cpu" ? "CPU won" : "Player 2 won";
+			return formatShareCard({
+				gameId: "vectorracing",
+				header: `🏎️ Vector Racing (${trackLabel} • ${modeLabel})`,
+				lines: [
+					`🏁 ${who} in ${winner.turn} turns${opt ? ` (par ${opt})` : ""}`,
+					formatEmojiMeter(ratio, 5, "🟩", "⬜")
+				]
+			});
+		}
+		const turns = Math.max(...activePlayers.map((p) => p.turn), 0);
+		return formatShareCard({
+			gameId: "vectorracing",
+			header: `🏎️ Vector Racing (${trackLabel} • ${modeLabel})`,
+			lines: [`💥 Crashed on turn ${turns}`, "🟥🟥🟥⬜⬜"]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
+			share: () =>
+				activePlayers.some((p) => p.gameWon) ||
+				(activePlayers.length > 0 && activePlayers.every((p) => p.crashed))
+					? getShareText()
+					: "",
 		});
 	});
 
@@ -964,7 +995,14 @@
 			{/if}
 		</div>
 		{#if activePlayers.some(p => p.gameWon) || (activePlayers.length > 0 && activePlayers.every(p => p.crashed))}
-			<GameOverMenu onPlayAgain={reset} onMenu={onBack} delay={0} />
+			<GameOverMenu
+				onPlayAgain={reset}
+				onMenu={onBack}
+				shareText={getShareText}
+				shareTitle="Vector Racing | onlinemath.games"
+				gameId="vectorracing"
+				delay={0}
+			/>
 		{/if}
 	</div>
 </div>

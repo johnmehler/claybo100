@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Footer from "$lib/Footer.svelte";
+	import ShareToast from "$lib/ShareToast.svelte";
 	import { metrics } from "$lib/metrics";
 	import { onMount, tick } from "svelte";
 	import { afterNavigate } from "$app/navigation";
@@ -149,6 +150,7 @@
 
 {@render children()}
 <Footer />
+<ShareToast />
 
 <style>
 	:global(:root) {

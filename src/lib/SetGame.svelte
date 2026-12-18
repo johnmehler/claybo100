@@ -4,6 +4,7 @@
 	import { backOut, cubicInOut } from "svelte/easing";
 	import Instructions from "./Instructions.svelte";
 	import GameOverMenu from "./GameOverMenu.svelte";
+	import { formatShareCard, formatShareDuration } from "./share";
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
 		registerActions: any;
@@ -67,11 +68,20 @@
 		secondsElapsed = 0;
 	}
 
+	function getShareText() {
+		return formatShareCard({
+			gameId: "set",
+			header: `🃏 SET — ${score} sets found!`,
+			lines: [`⏱️ ${formatShareDuration(secondsElapsed)} • 🟥🟩🟪`]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			restart: () => init(),
 			newShuffle: () => init(),
 			help: () => instructions.open(),
+			share: () => (isGameOver ? getShareText() : ""),
 		});
 
 		const handleKeyDown = (e: KeyboardEvent) => {
@@ -448,7 +458,14 @@
 
 	<div class="bottom-bar">
 		{#if isGameOver}
-			<GameOverMenu onPlayAgain={init} onMenu={onBack} delay={800} />
+			<GameOverMenu
+				onPlayAgain={init}
+				onMenu={onBack}
+				shareText={getShareText}
+				shareTitle="SET | onlinemath.games"
+				gameId="set"
+				delay={800}
+			/>
 		{/if}
 	</div>
 </div>

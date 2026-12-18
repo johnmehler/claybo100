@@ -2,6 +2,7 @@
 	import { fade, fly, scale } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 	import GameOverMenu from './GameOverMenu.svelte';
+	import { formatEmojiMeter, formatShareCard } from './share';
 
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
@@ -151,9 +152,30 @@
 		if (!hasMove) gameState = 'lost';
 	}
 
+	function getShareText() {
+		const styleLabel =
+			currentStyle === 'wiegleb'
+				? 'German'
+				: currentStyle.charAt(0).toUpperCase() + currentStyle.slice(1);
+		const totalPegs = board.filter((c) => c !== -1).length - 1;
+		const cleared = Math.max(0, totalPegs - pegsRemaining);
+		const ratio = totalPegs > 0 ? cleared / totalPegs : 0;
+		return formatShareCard({
+			gameId: 'pegboard',
+			header: `📍 Peg Solitaire (${styleLabel})`,
+			lines: [
+				gameState === 'won'
+					? `1 peg left — Solved! 🏆 (${movesCount} jumps)`
+					: `${pegsRemaining} pegs left (${movesCount} jumps)`,
+				formatEmojiMeter(ratio, 5, '🟩', '⬜')
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (gameState !== 'playing' ? getShareText() : '')
 		});
 	});
 
@@ -202,7 +224,14 @@
 
 	<div class="bottom-bar">
 		{#if gameState !== 'playing'}
-			<GameOverMenu onPlayAgain={initBoard} onMenu={onBack} delay={800} />
+			<GameOverMenu
+				onPlayAgain={initBoard}
+				onMenu={onBack}
+				shareText={getShareText}
+				shareTitle="Peg Solitaire | onlinemath.games"
+				gameId="pegboard"
+				delay={800}
+			/>
 		{/if}
 	</div>
 </div>

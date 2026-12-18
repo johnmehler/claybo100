@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { fade, scale } from "svelte/transition";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 
 	let { registerActions = (actions: any) => {}, onBack = () => {} } =
 		$props();
@@ -491,12 +493,22 @@
 		}
 	}
 
+	function getShareText() {
+		const lvl = levels[currentLevelIndex];
+		return formatShareCard({
+			gameId: "blockdude",
+			header: `🧱 Block Dude — Level ${currentLevelIndex + 1} Cleared! 🏆`,
+			lines: [lvl?.name ? `“${lvl.name}”` : null, "🧱🧱🚪"]
+		});
+	}
+
 	onMount(() => {
 		loadLevel(getSavedProgress());
 		window.addEventListener("keydown", handleKeyDown);
 		window.addEventListener("keyup", handleKeyUp);
 		registerActions({
 			newShuffle: nextLevel,
+			share: () => (isWon ? getShareText() : ""),
 		});
 		return () => {
 			stopDirectionalHold();
@@ -577,7 +589,18 @@
 		<div class="win-overlay" in:fade>
 			<div class="win-card" in:scale>
 				<h2>Level Clear!</h2>
-				<button class="next-btn" onclick={nextLevel}>Next Level</button>
+				<div class="win-actions">
+					<ShareButton
+						getText={getShareText}
+						title="Block Dude | onlinemath.games"
+						gameId="blockdude"
+						variant="primary"
+						label="Share Result"
+						copiedLabel="Copied!"
+						sharedLabel="Shared!"
+					/>
+					<button class="next-btn" onclick={nextLevel}>Next Level</button>
+				</div>
 			</div>
 		</div>
 	{/if}
@@ -912,5 +935,13 @@
 			font-size: 0.8rem;
 			min-width: 2.2rem;
 		}
+	}
+
+	.win-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		justify-content: center;
+		align-items: center;
 	}
 </style>

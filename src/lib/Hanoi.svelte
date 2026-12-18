@@ -3,6 +3,7 @@
 	import { flip } from 'svelte/animate';
 	import Instructions from './Instructions.svelte';
 	import GameOverMenu from './GameOverMenu.svelte';
+	import { formatShareCard, formatShareDuration } from './share';
 
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
@@ -109,9 +110,26 @@
 		'#ff6e61', '#ffcb5c', '#69af4b', '#4b6abe', '#f8a5c2', '#a29bfe', '#55efc4', '#fab1a0'
 	];
 
+	const DISC_EMOJIS = ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⬜'];
+
+	function getShareText() {
+		const optimal = Math.pow(2, numDiscs) - 1;
+		const isOptimal = movesCount === optimal;
+		const discsBar = DISC_EMOJIS.slice(0, numDiscs).join('');
+		return formatShareCard({
+			gameId: 'hanoi',
+			header: `🗼 Tower of Hanoi (${numDiscs} discs)`,
+			lines: [
+				`${movesCount}/${optimal} moves${isOptimal ? ' — Optimal! 🏆' : ''} • ${formatShareDuration(elapsedTime)}`,
+				discsBar
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (gameState === 'won' ? getShareText() : '')
 		});
 	});
 </script>
@@ -184,7 +202,15 @@
 
 		<div class="bottom-bar">
 			{#if gameState === 'won'}
-				<GameOverMenu onPlayAgain={() => gameState = 'start'} onMenu={onBack} delay={0} playAgainText="NEW GAME" />
+				<GameOverMenu
+					onPlayAgain={() => gameState = 'start'}
+					onMenu={onBack}
+					shareText={getShareText}
+					shareTitle="Tower of Hanoi | onlinemath.games"
+					gameId="hanoi"
+					delay={0}
+					playAgainText="NEW GAME"
+				/>
 			{/if}
 		</div>
 	{/if}

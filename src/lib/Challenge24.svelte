@@ -3,6 +3,8 @@
 	import { fade, scale } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 	import InGameMenu from './InGameMenu.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatShareCard, formatShareDuration } from './share';
 
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
@@ -384,11 +386,24 @@
 		return () => stopTimer();
 	});
 
+	function getShareText() {
+		const label = isRandomMode ? 'Random' : `Level ${currentLevel + 1}`;
+		return formatShareCard({
+			gameId: 'challenge24',
+			header: `🎯 Challenge 24 (${label})`,
+			lines: [
+				`Cards: [${initialNums.join(', ')}] → 24 in ${formatShareDuration(elapsedSeconds)} ⚡`,
+				`🔥 Streak: ${streak} • 🟩🟩🟩🟩`
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
 			restart: resetHand,
-			newShuffle: nextChallenge
+			newShuffle: nextChallenge,
+			share: () => (solved ? getShareText() : '')
 		});
 	});
 </script>
@@ -525,15 +540,26 @@
 		{#if solved}
 			<div class="win-banner" in:scale={{ duration: 220 }}>
 				<span>24! SOLVED IN {formatTime(elapsedSeconds)}</span>
-				<button
-					type="button"
-					class="next-btn"
-					onclick={nextChallenge}
-				>
-					{!isRandomMode && currentLevel + 1 < LEVEL_PUZZLES.length
-						? `LEVEL ${currentLevel + 2} →`
-						: 'NEW PUZZLE →'}
-				</button>
+				<div class="win-banner-actions">
+					<ShareButton
+						getText={getShareText}
+						title="Challenge 24 | onlinemath.games"
+						gameId="challenge24"
+						variant="compact"
+						label="SHARE"
+						copiedLabel="COPIED!"
+						sharedLabel="SHARED!"
+					/>
+					<button
+						type="button"
+						class="next-btn"
+						onclick={nextChallenge}
+					>
+						{!isRandomMode && currentLevel + 1 < LEVEL_PUZZLES.length
+							? `LEVEL ${currentLevel + 2} →`
+							: 'NEW PUZZLE →'}
+					</button>
+				</div>
 			</div>
 		{/if}
 	</div>
@@ -786,6 +812,13 @@
 		border: 1.5px solid var(--color-apple);
 		font-weight: 900;
 		font-size: clamp(0.9rem, 1.7vmin, 1.1rem);
+	}
+
+	.win-banner-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
 	}
 
 	.next-btn {

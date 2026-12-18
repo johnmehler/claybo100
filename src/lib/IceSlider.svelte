@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Instructions from "./Instructions.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 	import InGameMenu from "./InGameMenu.svelte";
 	import { fade, scale } from "svelte/transition";
 	import { onMount } from "svelte";
@@ -20,6 +22,7 @@
 			restart?: (() => void) | null;
 			newShuffle?: (() => void) | null;
 			help?: (() => void) | null;
+			share?: (() => string) | null;
 		}) => void;
 	}>();
 
@@ -568,11 +571,25 @@
 		curatedLevels.reduce((sum, l) => sum + (starsByLevel[l.id] ?? 0), 0),
 	);
 
+	function getShareText() {
+		const stars = "⭐".repeat(currentStars) + "☆".repeat(3 - currentStars);
+		const label = mode === "campaign" ? `Level ${currentLevelIdx + 1}` : "Endless";
+		return formatShareCard({
+			gameId: "iceslider",
+			header: `🧊 Ice Slider (${label})`,
+			lines: [
+				`${stars} ${currentStars === 3 ? "Optimal! " : ""}${moves} ${moves === 1 ? "move" : "moves"}${parMoves > 0 ? ` (par ${parMoves})` : ""}`,
+				"🧊❄️🎯"
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			restart: resetGame,
 			newShuffle: nextPuzzle,
 			help: () => instructions.open(),
+			share: () => (isGameOver ? getShareText() : ""),
 		});
 	});
 
@@ -979,6 +996,15 @@
 							{/if}
 						</p>
 						<div class="victory-actions">
+							<ShareButton
+								getText={getShareText}
+								title="Ice Slider | onlinemath.games"
+								gameId="iceslider"
+								variant="primary"
+								label="SHARE RESULT"
+								copiedLabel="COPIED!"
+								sharedLabel="SHARED!"
+							/>
 							<button class="action-btn" onclick={nextPuzzle}>
 								{mode === "campaign" &&
 								currentLevelIdx < curatedLevels.length - 1

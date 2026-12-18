@@ -2,6 +2,8 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatEmojiMeter, formatShareCard } from './share';
 
 	type DrillMode = 'addsub' | 'mul' | 'div' | 'mixed';
 	type Difficulty = 'easy' | 'medium' | 'hard';
@@ -30,6 +32,7 @@
 			restart?: (() => void) | null;
 			newShuffle?: (() => void) | null;
 			help?: (() => void) | null;
+			share?: (() => string) | null;
 		}) => void;
 		gameId?: string;
 	}>();
@@ -518,14 +521,28 @@
 		});
 	});
 
+	function getShareText() {
+		const diffLabel = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+		const fmtLabel = format === 'sprint' ? '60s Sprint' : 'Worksheet (20)';
+		return formatShareCard({
+			gameId: gameId || 'arithmetic',
+			header: `⚡ ${modeMeta[mode].title} (${diffLabel} • ${fmtLabel})`,
+			lines: [
+				`${solved} solved • ${accuracy}% accuracy • ${ratePerMin}/min`,
+				`🔥 Best streak: ${bestStreak} • ${formatEmojiMeter(accuracy / 100, 5)}`
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions?.({
 			restart: startDrill,
 			newShuffle: startDrill,
-			help: () => instructions?.open()
+			help: () => instructions?.open(),
+			share: () => (phase === 'done' ? getShareText() : '')
 		});
 		return () => {
-			registerActions?.({ restart: null, newShuffle: null, help: null });
+			registerActions?.({ restart: null, newShuffle: null, help: null, share: null });
 		};
 	});
 
@@ -780,6 +797,15 @@
 			{/if}
 
 			<div class="report-actions">
+				<ShareButton
+					getText={getShareText}
+					title="{modeMeta[mode].title} | onlinemath.games"
+					gameId={gameId || 'arithmetic'}
+					variant="primary"
+					label="Share Result"
+					copiedLabel="Copied!"
+					sharedLabel="Shared!"
+				/>
 				<button type="button" class="primary-btn" onclick={startDrill}>Play Again</button>
 				{#if onBack}
 					<button type="button" class="secondary-btn" onclick={onBack}>All Games</button>

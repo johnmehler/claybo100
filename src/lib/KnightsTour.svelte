@@ -2,6 +2,7 @@
 	import { fade } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 	import GameOverMenu from './GameOverMenu.svelte';
+	import { formatShareCard } from './share';
 	let { onBack, registerActions } = $props<{ onBack: () => void, registerActions: any }>();
 	let instructions: any;
 	const SIZE = 8;
@@ -196,9 +197,28 @@
 		gameOver = false;
 	}
 
+	function getShareText() {
+		const total = SIZE * SIZE;
+		const rows: string[] = [];
+		for (let r = 0; r < SIZE; r++) {
+			let row = '';
+			for (let c = 0; c < SIZE; c++) {
+				const idx = r * SIZE + c;
+				row += idx === pos ? '🐴' : board[idx] ? '🟩' : '⬛';
+			}
+			rows.push(row);
+		}
+		return formatShareCard({
+			gameId: 'knights-tour',
+			header: `♞ Knight's Tour — ${moves}/${total}${moves === total ? ' 🏆' : ''}`,
+			lines: rows
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (gameOver ? getShareText() : '')
 		});
 	});
 
@@ -280,7 +300,15 @@
 				</div>
 			</div>
 		{:else if gameOver}
-			<GameOverMenu onPlayAgain={() => reset()} onMenu={onBack} onShowOptimal={startDiagnosticMode} delay={0} />
+			<GameOverMenu
+				onPlayAgain={() => reset()}
+				onMenu={onBack}
+				onShowOptimal={startDiagnosticMode}
+				shareText={getShareText}
+				shareTitle="Knight's Tour | onlinemath.games"
+				gameId="knights-tour"
+				delay={0}
+			/>
 		{/if}
 	</div>
 </div>

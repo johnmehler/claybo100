@@ -6,6 +6,8 @@
 	import { gameGuides } from "$lib/guides";
 	import { gameSEO, gameHowTo, type HowToStep } from "$lib/seo";
 	import Sidebar from "$lib/Sidebar.svelte";
+	import ShareButton from "$lib/ShareButton.svelte";
+	import { formatGameLinkShare } from "$lib/share";
 	import { fade } from "svelte/transition";
 	import type { Component } from "svelte";
 
@@ -34,16 +36,28 @@
 		restart: null as (() => void) | null,
 		newShuffle: null as (() => void) | null,
 		help: null as (() => void) | null,
+		share: null as (() => string) | null,
 	});
 
 	function registerActions(actions: {
 		restart?: (() => void) | null;
 		newShuffle?: (() => void) | null;
 		help?: (() => void) | null;
+		share?: (() => string) | null;
 	}) {
 		activeGameActions.restart = actions.restart || null;
 		activeGameActions.newShuffle = actions.newShuffle || null;
 		activeGameActions.help = actions.help || null;
+		activeGameActions.share = actions.share || null;
+	}
+
+	function getPageShareText() {
+		if (activeGameActions.share) {
+			const custom = activeGameActions.share();
+			if (custom) return custom;
+		}
+		if (game) return formatGameLinkShare(game);
+		return `Play on onlinemath.games\n${canonical}`;
 	}
 
 	function onBack() {
@@ -244,7 +258,21 @@
 </svelte:head>
 
 <main class="main-container in-game">
-	<Sidebar {activeGameActions} />
+	<Sidebar {activeGameActions} currentGame={game ?? null} />
+
+	{#if game}
+		<div class="floating-share-wrap">
+			<ShareButton
+				getText={getPageShareText}
+				title={pageTitle}
+				gameId={game.id}
+				variant="pill"
+				label="Share"
+				copiedLabel="Copied!"
+				sharedLabel="Shared!"
+			/>
+		</div>
+	{/if}
 
 	<div class="view-content">
 		{#if hasGame}
@@ -335,6 +363,13 @@
 
 	.main-container.in-game {
 		flex-direction: row;
+	}
+
+	.floating-share-wrap {
+		position: fixed;
+		top: calc(var(--byline-height, 28px) + 12px);
+		left: 60px;
+		z-index: 900;
 	}
 
 	.view-content {

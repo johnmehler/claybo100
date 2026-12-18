@@ -3,6 +3,8 @@
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import Instructions from './Instructions.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatEmojiMeter, formatShareCard } from './share';
 
 	let { registerActions } = $props<{ registerActions: any }>();
 	let instructions: any;
@@ -410,9 +412,22 @@
 	function startRotateRight() { if (gameState === 'playing') rotatingRight = true; }
 	function stopRotateRight() { rotatingRight = false; }
 
+	function getShareText() {
+		const ratio = Math.min(1, score / 5000);
+		return formatShareCard({
+			gameId: 'lunarlander',
+			header: `🚀 Lunar Lander — Score: ${score} 🏆`,
+			lines: [
+				`5-round mission complete`,
+				formatEmojiMeter(ratio, 5, '🌕', '🌑')
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
-			help: () => instructions.open()
+			help: () => instructions.open(),
+			share: () => (showResultsPage || sessionComplete ? getShareText() : '')
 		});
 	});
 
@@ -507,6 +522,15 @@
 				<p class="results-score">{score}</p>
 				<p class="results-subtitle">5 rounds complete</p>
 				<div class="results-actions">
+					<ShareButton
+						getText={getShareText}
+						title="Lunar Lander | onlinemath.games"
+						gameId="lunarlander"
+						variant="primary"
+						label="SHARE RESULT"
+						copiedLabel="COPIED!"
+						sharedLabel="SHARED!"
+					/>
 					<button class="action-btn" onclick={startSession}>PLAY 5 MORE</button>
 					<button class="action-btn secondary" onclick={exitToMainMenu}>EXIT</button>
 				</div>

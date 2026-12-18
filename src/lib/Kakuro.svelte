@@ -3,6 +3,8 @@
 	import { fade, scale } from 'svelte/transition';
 	import Instructions from './Instructions.svelte';
 	import InGameMenu from './InGameMenu.svelte';
+	import ShareButton from './ShareButton.svelte';
+	import { formatShareCard, formatShareDuration } from './share';
 	import {
 		PUZZLE_BANK,
 		STARTER_PUZZLE,
@@ -237,11 +239,21 @@
 		return () => stopTimer();
 	});
 
+	function getShareText() {
+		const diffLabel = difficulty === 'med' ? 'Medium' : difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+		return formatShareCard({
+			gameId: 'kakuro',
+			header: `➕ Kakuro (${diffLabel} • ${puzzle.size}×${puzzle.size})`,
+			lines: [`Solved in ${formatShareDuration(elapsedSeconds)} 🏆`, '🟩🟩🟩🟩🟩']
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
 			restart: resetCurrent,
-			newShuffle: () => startNewPuzzle(difficulty)
+			newShuffle: () => startNewPuzzle(difficulty),
+			share: () => (isWon ? getShareText() : '')
 		});
 	});
 </script>
@@ -382,6 +394,15 @@
 						<h2>PUZZLE SOLVED!</h2>
 						<p>Completed in <strong>{formatTime(elapsedSeconds)}</strong></p>
 						<div class="win-actions">
+							<ShareButton
+								getText={getShareText}
+								title="Kakuro | onlinemath.games"
+								gameId="kakuro"
+								variant="primary"
+								label="SHARE RESULT"
+								copiedLabel="COPIED!"
+								sharedLabel="SHARED!"
+							/>
 							<button class="action-btn" onclick={() => startNewPuzzle(difficulty)}>
 								NEXT PUZZLE
 							</button>

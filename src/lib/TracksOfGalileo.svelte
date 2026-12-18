@@ -2,6 +2,8 @@
 	import { fade } from "svelte/transition";
 	import { onMount } from "svelte";
 	import Instructions from "./Instructions.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatEmojiMeter, formatShareCard } from "./share";
 
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
@@ -377,9 +379,24 @@
 		};
 	});
 
+	function getShareText() {
+		if (!hasRun || lastRunTime === null || lastRunTime === Infinity) return "";
+		const ratio = Math.min(1, optimalTime / Math.max(0.001, lastRunTime));
+		const pct = Math.round(ratio * 100);
+		return formatShareCard({
+			gameId: "tracksofgalileo",
+			header: `📉 Tracks of Galileo`,
+			lines: [
+				`⏱️ ${lastRunTime.toFixed(3)}s (Optimal: ${optimalTime.toFixed(3)}s • ${pct}% optimal!)`,
+				formatEmojiMeter(ratio, 5, "🟩", "⬜")
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions?.open(),
+			share: () => getShareText(),
 		});
 	});
 </script>
@@ -632,6 +649,17 @@
 			>
 				{showOptimal ? "HIDE OPTIMAL" : "SHOW OPTIMAL"}
 			</button>
+			{#if hasRun && lastRunTime !== null && lastRunTime !== Infinity}
+				<ShareButton
+					getText={getShareText}
+					title="Tracks of Galileo | onlinemath.games"
+					gameId="tracksofgalileo"
+					variant="compact"
+					label="SHARE"
+					copiedLabel="COPIED!"
+					sharedLabel="SHARED!"
+				/>
+			{/if}
 		</div>
 		<button class="action-btn menu exit-btn" onclick={onBack}
 			>MAIN MENU</button

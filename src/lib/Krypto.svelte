@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { fade } from "svelte/transition";
 	import Instructions from "./Instructions.svelte";
+	import ShareButton from "./ShareButton.svelte";
+	import { formatShareCard } from "./share";
 	let { onBack, registerActions } = $props<{
 		onBack: () => void;
 		registerActions: any;
@@ -352,9 +354,22 @@
 		}
 	}
 
+	function getShareText() {
+		const isImpossible = !winningExpr;
+		return formatShareCard({
+			gameId: "krypto",
+			header: isImpossible ? "🔢 Krypto — Spotted Impossible! 🏆" : "🔢 Krypto — Solved! 🏆",
+			lines: [
+				`Cards: [${initialNums.join(", ")}] → Target: ${target}`,
+				isImpossible ? "🚫 Verified impossible!" : "🟩🟩🟩🟩🟩"
+			]
+		});
+	}
+
 	$effect(() => {
 		registerActions({
 			help: () => instructions.open(),
+			share: () => (status ? getShareText() : ""),
 		});
 	});
 
@@ -492,9 +507,20 @@
 						</div>
 					</div>
 				{/if}
-				<button class="new-puzzle-btn" onclick={generate}
-					>NEXT CHALLENGE</button
-				>
+				<div class="win-share-actions">
+					<ShareButton
+						getText={getShareText}
+						title="Krypto | onlinemath.games"
+						gameId="krypto"
+						variant="primary"
+						label="SHARE RESULT"
+						copiedLabel="COPIED!"
+						sharedLabel="SHARED!"
+					/>
+					<button class="new-puzzle-btn" onclick={generate}
+						>NEXT CHALLENGE</button
+					>
+				</div>
 			</div>
 		</div>
 	{/if}
@@ -773,6 +799,15 @@
 	.result {
 		color: var(--color-bittersweet);
 		font-weight: 900;
+	}
+
+	.win-share-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.5vmin;
+		justify-content: center;
+		align-items: center;
+		margin-top: 1.5vmin;
 	}
 
 	.new-puzzle-btn {
