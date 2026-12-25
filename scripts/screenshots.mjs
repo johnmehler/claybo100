@@ -17,6 +17,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
 const OG_DIR = resolve(ROOT, 'static/og');
+const ONLY_IDS = (process.env.GAME_IDS || '')
+	.split(',')
+	.map((id) => id.trim())
+	.filter(Boolean);
+// Existing committed OG images were captured at 2x (2400x1260). New captures
+// default to 1x so files match the declared 1200x630 Open Graph size.
+const DEVICE_SCALE_FACTOR = Number(process.env.DEVICE_SCALE_FACTOR || '1');
 
 // How long to let each game animate/initialize before capturing.
 const SETTLE_MS = 1500;
@@ -59,7 +66,7 @@ async function captureGame(browser, id) {
 	const url = `${BASE_URL}/games/${id}`;
 	const context = await browser.newContext({
 		viewport: { width: 1440, height: 1024 },
-		deviceScaleFactor: 2,
+		deviceScaleFactor: DEVICE_SCALE_FACTOR,
 		reducedMotion: 'reduce'
 	});
 	// Suppress the "How to Play" overlay (Instructions.svelte checks seen_<gameId>).
@@ -94,8 +101,13 @@ async function captureGame(browser, id) {
 
 async function main() {
 	console.log(`Base URL: ${BASE_URL}`);
-	const ids = await getGameIds(BASE_URL);
+	const sitemapIds = await getGameIds(BASE_URL);
+	const ids = ONLY_IDS.length ? sitemapIds.filter((id) => ONLY_IDS.includes(id)) : sitemapIds;
 	if (!ids.length) throw new Error('No game IDs found in sitemap');
+	if (ONLY_IDS.length) {
+		const missing = ONLY_IDS.filter((id) => !ids.includes(id));
+		if (missing.length) throw new Error(`Unknown GAME_IDS: ${missing.join(', ')}`);
+	}
 	console.log(`Found ${ids.length} games:`, ids.join(', '));
 
 	await ensureDirs();
